@@ -560,6 +560,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     let switcher = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Narrow).build();
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     bar.add_css_class("ctrl-tabbar");
+    bar.add_css_class("many");
     bar.set_halign(gtk::Align::Center);
     bar.set_valign(gtk::Align::End);
     bar.append(&switcher);

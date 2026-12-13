@@ -68,9 +68,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         }));
     }
     if p.push_enabled {
-        let mut footer = t("Foreground monitor checks your servers every few seconds to minutes, as set below, and shows a quiet ongoing notification; pushes from Crafty start an extra check straight away. Push only runs nothing in the background: each push from Crafty starts a check at once, and a check every 15 minutes catches anything a push missed (player joins and leaves can take up to 15 minutes then).").to_string();
-        footer = footer.replace(" (player joins and leaves can take up to 15 minutes then).", " (player joins and leaves can take up to 15 minutes then).");
-        g.add(&label(&footer, &["dim-label", "caption"]));
+        let footer = t("Foreground monitor checks your servers every few seconds to minutes, as set below, and shows a quiet ongoing notification; pushes from Crafty start an extra check straight away. Push only runs nothing in the background: each push from Crafty starts a check at once, and a check every 15 minutes catches anything a push missed (player joins and leaves can take up to 15 minutes this way).");
+        g.add(&label(footer, &["dim-label", "caption"]));
     }
     col.append(&g);
 
@@ -343,4 +342,10 @@ fn backup_group(win: &Window) -> adw::PreferencesGroup {
         });
     }));
     g
+}
+
+/// Theme names picked at run time from theme::CHOICES, listed here so scripts/i18n.py finds them.
+#[allow(dead_code)]
+fn i18n_keys() -> [&'static str; 4] {
+    [t("System"), t("Light"), t("Dark"), t("Black")]
 }

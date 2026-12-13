@@ -28,8 +28,8 @@ entry, .entry { border-radius: 14px; }
 .ctrl-hero .ctrl-label { color: color-mix(in srgb, var(--accent-fg-color) 70%, transparent); }
 .hero-number { font-size: 56px; font-weight: 300; letter-spacing: -2px; }
 .hero-unit { font-size: 22px; opacity: 0.7; }
-.metric-value { font-size: 30px; font-weight: 400; letter-spacing: -0.5px; }
-.metric-unit { color: var(--ctrl-muted); }
+.metric-value { font-size: 24px; font-weight: 400; letter-spacing: -0.5px; }
+.metric-unit { color: var(--ctrl-muted); font-size: 13px; }
 .ctrl-progress { min-height: 6px; }
 .ctrl-progress > trough { min-height: 6px; border-radius: 3px; background: var(--ctrl-raised); }
 .ctrl-progress > trough > progress { min-height: 6px; border-radius: 3px; background: var(--window-fg-color); }
@@ -73,3 +73,8 @@ entry, .entry { border-radius: 14px; }
 .fab { border-radius: 18px; padding: 12px 18px; font-weight: 600; }
 .editor, .editor text { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; background: var(--ctrl-console); color: var(--ctrl-console-fg); }
 .series-tag { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; color: var(--ctrl-muted); }
+progressbar.horizontal.ctrl-progress > trough, progressbar.horizontal.ctrl-progress > trough > progress { min-width: 0; }
+.segmented > button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.ctrl-tabbar.many { margin: 0 8px 10px 8px; }
+.ctrl-tabbar.many viewswitcher button { padding-left: 2px; padding-right: 2px; min-width: 52px; }
+.ctrl-tabbar.many viewswitcher button label { font-size: 10px; }

@@ -27,7 +27,6 @@ pub fn ctrl_label(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(&text.to_uppercase()));
     l.add_css_class("ctrl-label");
     l.set_xalign(0.0);
-    l.set_wrap(true);
     l
 }
 
@@ -219,6 +218,7 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     let value = gtk::Label::new(None);
     value.add_css_class("metric-value");
     value.add_css_class("mono");
+    value.set_ellipsize(gtk::pango::EllipsizeMode::End);
     let unit = gtk::Label::new(None);
     unit.add_css_class("metric-unit");
     unit.set_valign(gtk::Align::End);
@@ -497,8 +497,9 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
     right.set_margin_top(4);
     let status = gtk::Label::new(None);
     status.add_css_class("status-text");
-    let sq = square("");
-    sq.remove_css_class("");
+    let sq = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    sq.add_css_class("square");
+    sq.set_valign(gtk::Align::Center);
     right.append(&status);
     right.append(&sq);
     b.append(&right);

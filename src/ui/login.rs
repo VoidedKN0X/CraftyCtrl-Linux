@@ -88,6 +88,7 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     // API key or password, as on Android's segmented buttons.
     let seg = hbox(0);
     seg.add_css_class("linked");
+    seg.add_css_class("segmented");
     seg.set_homogeneous(true);
     let b_key = gtk::ToggleButton::with_label(t("API key"));
     let b_pw = gtk::ToggleButton::with_label(t("Password"));
@@ -182,6 +183,16 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
         e.connect_entry_activated(move |_| s());
     }
     update();
+    // For checking flows on a device: CRAFTYCTRL_LOGIN="<address> <api key>" fills the form and connects.
+    if let Ok(v) = std::env::var("CRAFTYCTRL_LOGIN") {
+        unsafe { std::env::remove_var("CRAFTYCTRL_LOGIN") };
+        if let Some((u, k)) = v.split_once(' ') {
+            form.url.set_text(u);
+            form.api_key.set_text(k);
+            let s = submit.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || s());
+        }
+    }
 
     if adding {
         let w = win.clone();
@@ -316,7 +327,10 @@ fn cert_dialog(win: &Window, form: &Rc<Form>, eb: &gtk::Box, base: &str, info: c
     d.set_response_appearance("trust", adw::ResponseAppearance::Destructive);
     d.set_default_response(Some("cancel"));
     let (w, form, eb, base) = (win.clone(), form.clone(), eb.clone(), base.to_string());
-    d.connect_response(Some("trust"), move |_, _| {
+    d.connect_response(None, move |_, r| {
+        if r != "trust" {
+            return;
+        }
         trust::accept_pin(&base, &info.fingerprint);
         submit(&w, &form, &eb, adding);
     });
