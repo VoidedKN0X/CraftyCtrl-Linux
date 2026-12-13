@@ -1,0 +1,75 @@
+/* Ctrl series look (VKNXWorks), from the Android app's Theme.kt (Signal / Pulse). Colours come from
+   theme-light.css / theme-dark.css. Shapes: cards 22, hero 30, controls 14-16. */
+.card, list.boxed-list, .boxed-list { border-radius: 22px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip) { border-radius: 14px; }
+entry, .entry { border-radius: 14px; }
+.dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
+/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+.ctrl-tabbar {
+  margin: 0 20px 14px 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
+  border: 1px solid var(--ctrl-border);
+  box-shadow: none;
+}
+.ctrl-tabbar viewswitcher button { border-radius: 999px; }
+.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.tab-content { margin-bottom: 72px; }
+
+/* CraftyCtrl */
+.mono, .data { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+.data { font-size: 0.85em; color: var(--ctrl-muted); }
+.ctrl-label { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.wordmark { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-weight: 700; font-size: 15px; letter-spacing: 2px; }
+.wordmark .slash, .accent-text { color: var(--accent-color); }
+.header-title { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; }
+.ctrl-card { background: var(--card-bg-color); border-radius: 22px; padding: 16px; border: 1px solid var(--ctrl-border); }
+.ctrl-hero { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 30px; padding: 18px 20px; }
+.ctrl-hero .ctrl-label { color: color-mix(in srgb, var(--accent-fg-color) 70%, transparent); }
+.hero-number { font-size: 56px; font-weight: 300; letter-spacing: -2px; }
+.hero-unit { font-size: 22px; opacity: 0.7; }
+.metric-value { font-size: 30px; font-weight: 400; letter-spacing: -0.5px; }
+.metric-unit { color: var(--ctrl-muted); }
+.ctrl-progress { min-height: 6px; }
+.ctrl-progress > trough { min-height: 6px; border-radius: 3px; background: var(--ctrl-raised); }
+.ctrl-progress > trough > progress { min-height: 6px; border-radius: 3px; background: var(--window-fg-color); }
+.ctrl-progress.accent > trough > progress { background: var(--accent-color); }
+.ctrl-row { padding: 14px 4px; border-top: 1px solid var(--ctrl-border); }
+.ctrl-row:hover { background: color-mix(in srgb, var(--window-fg-color) 4%, transparent); }
+.ctrl-row-title { font-size: 17px; font-weight: 600; }
+.status-text { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; letter-spacing: 1px; font-weight: 700; }
+.square { border-radius: 2px; min-width: 8px; min-height: 8px; }
+.state-running { color: var(--accent-color); }
+.state-busy { color: var(--ctrl-warn); }
+.state-crashed { color: var(--ctrl-critical); }
+.state-stopped { color: var(--ctrl-inactive); }
+.square.state-running { background: var(--accent-color); }
+.square.state-busy { background: var(--ctrl-warn); }
+.square.state-crashed { background: var(--ctrl-critical); }
+.square.state-stopped { background: var(--ctrl-inactive); }
+.icon-square { border-radius: 14px; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--ctrl-border); background: transparent; }
+.avatar { border-radius: 14px; min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--ctrl-border); background: var(--card-bg-color); font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-weight: 700; }
+.avatar-dot { background: var(--accent-bg-color); border-radius: 2px; min-width: 8px; min-height: 8px; }
+.avatar-tile { border-radius: 22px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 68px; min-height: 68px; font-size: 24px; font-weight: 700; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+.console { background: var(--ctrl-console); color: var(--ctrl-console-fg); border-radius: 22px; border: 1px solid var(--ctrl-border); }
+.console text, .console textview, textview.console-view, textview.console-view text { background: var(--ctrl-console); color: var(--ctrl-console-fg); font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 12px; }
+.chip { border-radius: 999px; padding: 4px 12px; min-height: 0; }
+.chip:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.suggestion { border-radius: 10px; padding: 4px 10px; min-height: 0; border: 1px solid var(--ctrl-border); background: transparent; font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+.badge { border-radius: 9px; padding: 2px 8px; font-size: 0.8em; background: var(--ctrl-container); color: var(--ctrl-on-container); }
+.banner-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); border-radius: 22px; padding: 12px 12px 12px 16px; }
+.warn { color: var(--ctrl-warn); }
+.error-text { color: var(--error-color); }
+.code { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; background: var(--ctrl-console); color: var(--ctrl-console-fg); border-radius: 12px; padding: 10px; font-size: 12px; }
+.send-button { border-radius: 16px; min-width: 52px; min-height: 52px; }
+.power-button { min-height: 50px; }
+.big-button { min-height: 54px; font-weight: 600; }
+.danger-text { color: var(--error-color); }
+.lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
+.brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
+.pin-dots { font-size: 28px; letter-spacing: 8px; }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
+.footer-badges { font-weight: 700; font-size: 0.75em; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.fab { border-radius: 18px; padding: 12px 18px; font-weight: 600; }
+.editor, .editor text { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 13px; background: var(--ctrl-console); color: var(--ctrl-console-fg); }
+.series-tag { font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 11px; color: var(--ctrl-muted); }

@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The window (MainActivity.kt, AppRoot): signed in or not, the navigation, toasts, the app lock, and
+//! signing out when Crafty says the session expired.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use adw::prelude::*;
+
+use crate::api::{Api, CraftyError, Token};
+use crate::data::{lock, session};
+use crate::i18n::t;
+use crate::rt;
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    /// Called after the lock screen closed, so open screens can refresh.
+    on_unlock: RefCell<Vec<Box<dyn Fn() -> bool>>>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Self {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let win = adw::ApplicationWindow::builder().application(app).title("CraftyCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        win.connect_close_request(|w| {
+            if crate::bg::wanted() {
+                // Server alerts keep running; the app locks.
+                lock::lock();
+                w.set_visible(false);
+                gtk::glib::Propagation::Stop
+            } else {
+                CURRENT.with(|c| c.replace(None));
+                gtk::glib::Propagation::Proceed
+            }
+        });
+        win.connect_is_active_notify(|w| {
+            if !w.is_active() {
+                lock::left_app();
+            } else if lock::needs_unlock() {
+                if let Some(me) = Window::current() {
+                    me.show_lock();
+                }
+            }
+        });
+        let this = Self(Rc::new(Inner { win, nav, toasts, on_unlock: RefCell::new(vec![]) }));
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        // Crafty said the token is no longer valid: back to the sign-in form.
+        let (tx, rx) = async_channel::unbounded::<()>();
+        session::set_unauthorized_channel(tx);
+        let w = this.clone();
+        rt::spawn_local(async move {
+            while rx.recv().await.is_ok() {
+                if session::active().is_some() {
+                    w.sign_out(Some(t("Your session expired. Sign in again.").to_string()));
+                }
+            }
+        });
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn present(&self) {
+        self.0.win.present();
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn pop(&self) {
+        self.0.nav.pop();
+    }
+    pub fn toast(&self, text: &str) {
+        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(text));
+        toast.set_timeout(4);
+        self.0.toasts.add_toast(toast);
+    }
+    pub fn toast_error(&self, e: &CraftyError) {
+        self.toast(&e.message);
+    }
+
+    /// The panel on screen.
+    pub fn panel(&self) -> Option<session::Panel> {
+        session::active()
+    }
+    /// The API client the screens use (the token is wiped while locked).
+    pub fn api(&self) -> Api {
+        Api::new(&self.panel().map(|p| p.url).unwrap_or_default(), Token::Live)
+    }
+
+    /// [f] runs after every unlock until it returns false (its screen is gone).
+    pub fn on_unlock(&self, f: impl Fn() -> bool + 'static) {
+        self.0.on_unlock.borrow_mut().push(Box::new(f));
+    }
+
+    // ---------- Pages ----------
+
+    pub fn start(&self) {
+        if session::active().is_none() {
+            self.show_login(None);
+            return;
+        }
+        if lock::needs_unlock() {
+            lock::lock();
+        }
+        if lock::enabled() && lock::is_locked() {
+            self.show_main();
+            self.show_lock();
+        } else {
+            let w = self.clone();
+            rt::spawn_local(async move {
+                w.load_token().await;
+                w.show_main();
+            });
+        }
+    }
+
+    async fn load_token(&self) {
+        let token = match session::active() {
+            Some(p) => rt::run(async move { session::token(&p).await }).await,
+            None => None,
+        };
+        session::set_live_token(token);
+    }
+
+    /// The sign-in form (nobody signed in).
+    pub fn show_login(&self, message: Option<String>) {
+        self.0.on_unlock.borrow_mut().clear();
+        self.0.nav.replace(&[crate::ui::login::page(self, false, message)]);
+    }
+
+    /// The Servers and Host tabs.
+    pub fn show_main(&self) {
+        self.0.on_unlock.borrow_mut().clear();
+        if session::active().is_none() {
+            self.show_login(None);
+            return;
+        }
+        self.0.nav.replace(&[crate::ui::home::page(self)]);
+        // For checking screens on a device: CRAFTYCTRL_PAGE=you|settings|server:<id>|…
+        if let Ok(p) = std::env::var("CRAFTYCTRL_PAGE") {
+            unsafe { std::env::remove_var("CRAFTYCTRL_PAGE") };
+            let w = self.clone();
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::you::open_named(&w, &p));
+        }
+    }
+
+    /// Signs out of the panel on screen, back to the sign-in form with [reason].
+    pub fn sign_out(&self, reason: Option<String>) {
+        let w = self.clone();
+        rt::spawn_local(async move {
+            rt::run(async {
+                session::sign_out().await;
+            })
+            .await;
+            crate::data::snapshots::reset();
+            crate::bg::sync();
+            w.show_login(reason);
+        });
+    }
+
+    pub fn show_lock(&self) {
+        if self.0.nav.visible_page().and_then(|p| p.tag()).as_deref() == Some("lock") {
+            return;
+        }
+        lock::lock();
+        crate::ui::lock::lock_screen(self);
+    }
+
+    /// After the PIN or fingerprint opened the vault: the token comes back, then the screens carry on.
+    pub async fn unlocked(&self) {
+        self.load_token().await;
+        lock::unlocked();
+        let list = std::mem::take(&mut *self.0.on_unlock.borrow_mut());
+        let kept: Vec<_> = list.into_iter().filter(|f| f()).collect();
+        self.0.on_unlock.borrow_mut().extend(kept);
+        crate::bg::sync();
+    }
+}
