@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod create;
 pub mod ctrl;
+pub mod ctx;
+pub mod editors;
+pub mod files;
 pub mod home;
 pub mod live;
 pub mod lock;
 pub mod login;
+pub mod manage;
+pub mod panel;
+pub mod player;
 pub mod server;
 pub mod settings;
 pub mod widgets;
