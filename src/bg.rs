@@ -342,6 +342,12 @@ pub fn check_now(event: Option<PushEvent>) {
 
 /// The monitor's quiet notification; only posted again when its text changes.
 fn status(text: &str) {
+    // While CraftyCtrl is on screen there's no need for it (and Phosh would show it as a banner).
+    if crate::ui::window::Window::current().map(|w| w.widget().is_visible()).unwrap_or(false) {
+        withdraw("monitor");
+        STATUS_TEXT.with(|s| s.borrow_mut().clear());
+        return;
+    }
     let same = STATUS_TEXT.with(|s| *s.borrow() == text);
     if same {
         return;

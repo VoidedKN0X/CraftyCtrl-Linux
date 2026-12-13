@@ -303,6 +303,7 @@ pub fn ring(size: i32, on_hero: bool) -> Ring {
 }
 
 /// The hero card: accent fill, near-black content, a mono label row on top.
+#[allow(dead_code)]
 pub struct Hero {
     pub root: gtk::Box,
     pub label: gtk::Label,
@@ -327,6 +328,7 @@ pub fn hero(label: &str, trailing: Option<&str>) -> Hero {
 }
 
 /// The Pulse ring hero of the home tabs: the number in a ring, a line and a sub line under it.
+#[allow(dead_code)]
 pub struct RingHero {
     pub root: gtk::Box,
     pub ring: Ring,

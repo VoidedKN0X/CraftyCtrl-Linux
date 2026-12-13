@@ -131,13 +131,6 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
     r
 }
 
-/// Sets a switch without calling its handler.
-pub fn set_quietly(r: &adw::SwitchRow, on: bool) {
-    r.set_widget_name("quiet");
-    r.set_active(on);
-    r.set_widget_name("");
-}
-
 /// A choice from a list (GroupChoice): shows the current one, picks from a popover list.
 pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, String)>, selected: Option<T>, icon_name: Option<&str>, on: impl Fn(T) + 'static) -> adw::ComboRow {
     let names: Vec<&str> = options.iter().map(|(_, n)| n.as_str()).collect();
@@ -219,25 +212,12 @@ pub fn flow() -> gtk::FlowBox {
     gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(8).row_spacing(8).homogeneous(false).max_children_per_line(4).build()
 }
 
-pub fn code(text: &str, remove: bool) -> gtk::Label {
-    let l = label(text, &["code"]);
-    if remove {
-        l.add_css_class("remove");
-    }
-    l.set_selectable(true);
-    l
-}
-
 pub fn spinner() -> adw::Spinner {
     let s = adw::Spinner::new();
     s.set_size_request(32, 32);
     s.set_halign(gtk::Align::Center);
     s.set_margin_top(32);
     s
-}
-
-pub fn empty(icon_name: &str, title: &str, body: &str) -> adw::StatusPage {
-    adw::StatusPage::builder().icon_name(icon_name).title(title).description(glib::markup_escape_text(body)).vexpand(true).build()
 }
 
 /// A confirmation dialog (ConfirmDialog in Ui.kt).
@@ -301,15 +281,6 @@ pub fn copy(text: &str) {
     if let Some(d) = gtk::gdk::Display::default() {
         d.clipboard().set_text(text);
     }
-}
-
-/// A short label that never wraps (numbers next to a row).
-pub fn nowrap(text: &str, classes: &[&str]) -> gtk::Label {
-    let l = gtk::Label::new(Some(text));
-    for c in classes {
-        l.add_css_class(c);
-    }
-    l
 }
 
 /// For checking flows on a device: CRAFTYCTRL_AUTO=ok answers the next dialog with "ok" after 3 seconds.

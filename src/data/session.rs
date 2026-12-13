@@ -205,17 +205,6 @@ pub async fn sync_background_copy(alerts_on: bool) {
     }
 }
 
-/// Puts the active panel with the others, leaving nobody active (adding a panel).
-pub async fn stash_active() {
-    let mut s = read();
-    if let Some(a) = s.active.take() {
-        delete_secret("token-bg", &a.id()).await;
-        s.others.retain(|o| o.id() != a.id());
-        s.others.push(a);
-        write(&s);
-    }
-}
-
 /// Makes [panel] the active one; the one that was active joins the others.
 pub async fn activate(panel: &Panel) -> bool {
     let mut s = read();

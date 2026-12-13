@@ -1428,6 +1428,15 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
             rs();
         });
     }
+    // For checking flows on a device: CRAFTYCTRL_TYPE=<command> sends it once the console shows.
+    if let Ok(cmd) = std::env::var("CRAFTYCTRL_TYPE") {
+        unsafe { std::env::remove_var("CRAFTYCTRL_TYPE") };
+        let (p2, e2) = (pg.clone(), entry.clone());
+        glib::timeout_add_local_once(std::time::Duration::from_secs(4), move || {
+            e2.set_text(&cmd);
+            p2.send_command(&e2);
+        });
+    }
     {
         let (p2, e2) = (pg.clone(), entry.clone());
         send.connect_clicked(move |_| p2.send_command(&e2));

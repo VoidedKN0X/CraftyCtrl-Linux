@@ -1407,9 +1407,6 @@ impl RoleServer {
         let m: Vec<char> = mask.chars().collect();
         SERVER_PERMISSIONS.iter().enumerate().filter(|(i, _)| m.get(*i) == Some(&'1')).map(|(_, p)| *p).collect()
     }
-    pub fn mask(&self) -> String {
-        Self::mask_of(&self.permissions)
-    }
     pub fn from(o: &Obj) -> Option<Self> {
         Some(Self { server_id: s(o, "server_id")?, permissions: Self::parse_mask(&s(o, "permissions").unwrap_or_default()) })
     }

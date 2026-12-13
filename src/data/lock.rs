@@ -399,13 +399,6 @@ pub fn needs_unlock() -> bool {
     away >= timeout
 }
 
-/// Requests wait here while CraftyCtrl is locked.
-pub async fn wait_unlocked() {
-    while is_locked() {
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-    }
-}
-
 /// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has it.
 pub async fn verify_fingerprint() -> bool {
     use gtk::gio;

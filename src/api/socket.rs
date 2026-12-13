@@ -20,6 +20,7 @@ pub enum SocketEvent {
     Line(String),
     Event(String, Value),
     /// Closed or failed; true when Crafty refused the login.
+    #[allow(dead_code)]
     Closed(bool),
 }
 

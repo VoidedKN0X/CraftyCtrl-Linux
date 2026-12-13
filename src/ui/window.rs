@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use crate::api::{Api, CraftyError, Token};
+use crate::api::{Api, Token};
 use crate::data::{lock, session};
 use crate::i18n::t;
 use crate::rt;
@@ -92,10 +92,6 @@ impl Window {
         toast.set_timeout(4);
         self.0.toasts.add_toast(toast);
     }
-    pub fn toast_error(&self, e: &CraftyError) {
-        self.toast(&e.message);
-    }
-
     /// The panel on screen.
     pub fn panel(&self) -> Option<session::Panel> {
         session::active()
