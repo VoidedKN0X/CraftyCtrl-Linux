@@ -175,6 +175,11 @@ pub fn meter(label: &str, percent: Option<f64>, detail: Option<&str>) -> gtk::Bo
     let txt = detail.map(str::to_string).or_else(|| percent.map(|p| format!("{p:.0} %"))).unwrap_or_else(|| "—".into());
     let d = gtk::Label::new(Some(&txt));
     d.add_css_class("data");
+    // A long detail ("187.5 GB sur 476.9 GB · 289.4 GB libres") wraps instead of widening the page.
+    d.set_wrap(true);
+    d.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    d.set_justify(gtk::Justification::Right);
+    d.set_xalign(1.0);
     top.append(&d);
     b.append(&top);
     if let Some(p) = percent {
@@ -195,6 +200,15 @@ pub struct Metric {
 impl Metric {
     pub fn set(&self, value: &str, unit: Option<&str>, fraction: Option<f64>, caption: Option<&str>) {
         self.value.set_label(value);
+        // The number keeps its room and the unit gives way first; a long one ("187.5 GB") is set a
+        // little smaller so two cards still fit side by side on a 360 px phone.
+        let n = value.chars().count();
+        if n > 6 {
+            self.value.add_css_class("long");
+        } else {
+            self.value.remove_css_class("long");
+        }
+        self.value.set_width_chars(n.min(9) as i32);
         self.unit.set_label(unit.unwrap_or(""));
         self.unit.set_visible(unit.is_some());
         match fraction {
@@ -213,7 +227,10 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     let root = vbox(8);
     root.add_css_class("ctrl-card");
     root.set_hexpand(true);
-    root.append(&ctrl_label(label));
+    // Long translations ("SERVEURS EN MARCHE") shorten instead of widening the page.
+    let l = ctrl_label(label);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    root.append(&l);
     let row = hbox(0);
     let value = gtk::Label::new(None);
     value.add_css_class("metric-value");
@@ -317,6 +334,8 @@ pub fn hero(label: &str, trailing: Option<&str>) -> Hero {
     let top = hbox(8);
     let l = ctrl_label(label);
     l.set_hexpand(true);
+    // Long translations ("EN MARCHE · JOUEURS" next to "ACTIF 3 H") must not widen the page.
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     top.append(&l);
     let tr = ctrl_label(trailing.unwrap_or(""));
     tr.set_xalign(1.0);

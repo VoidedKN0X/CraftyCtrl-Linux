@@ -12,5 +12,7 @@
     <file alias="icons/scalable/actions/crafty-puzzle-symbolic.svg">icons/scalable/actions/crafty-puzzle-symbolic.svg</file>
     <file alias="icons/scalable/actions/crafty-servers-symbolic.svg">icons/scalable/actions/crafty-servers-symbolic.svg</file>
     <file alias="icons/scalable/actions/crafty-tune-symbolic.svg">icons/scalable/actions/crafty-tune-symbolic.svg</file>
+    <file alias="icons/scalable/actions/emblem-favorite-symbolic.svg">icons/scalable/actions/emblem-favorite-symbolic.svg</file>
+    <file alias="icons/256x256/apps/com.vknxworks.CraftyCtrl.png">icons/com.vknxworks.CraftyCtrl.png</file>
   </gresource>
 </gresources>

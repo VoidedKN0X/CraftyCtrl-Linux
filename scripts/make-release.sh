@@ -21,6 +21,8 @@ install -m 755 craftyctrl ~/.local/bin/
 sed "s#^Exec=craftyctrl#Exec=$HOME/.local/bin/craftyctrl#" com.vknxworks.CraftyCtrl.desktop > ~/.local/share/applications/com.vknxworks.CraftyCtrl.desktop
 install -m 644 com.vknxworks.CraftyCtrl.png ~/.local/share/icons/hicolor/256x256/apps/
 pkill -x craftyctrl 2>/dev/null || true
+gtk4-update-icon-cache -q -t -f ~/.local/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q ~/.local/share/applications 2>/dev/null || true
 echo "CraftyCtrl installed. Open it from the app grid."
 INST
 chmod +x "$R/install.sh"

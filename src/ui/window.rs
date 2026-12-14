@@ -156,6 +156,30 @@ impl Window {
             let w = self.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::you::open_named(&w, &p));
         }
+        // For checking layouts on a device: CRAFTYCTRL_WIDTHS=1 prints the widgets that ask for more
+        // than a 360 px phone has.
+        if std::env::var("CRAFTYCTRL_WIDTHS").is_ok() {
+            let win = self.0.win.clone();
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(5000), move || {
+                fn walk(w: &gtk::Widget, depth: usize) {
+                    let (min, _, _, _) = w.measure(gtk::Orientation::Horizontal, -1);
+                    if min <= 300 {
+                        return;
+                    }
+                    eprintln!("{}{} {} {:?}", " ".repeat(depth), w.type_().name(), min, w.css_classes());
+                    let mut c = w.first_child();
+                    while let Some(ch) = c {
+                        let (m, _, _, _) = ch.measure(gtk::Orientation::Horizontal, -1);
+                        if m <= 300 {
+                            eprintln!("{} - {} {} {:?} {:?}", " ".repeat(depth), ch.type_().name(), m, ch.css_classes(), ch.downcast_ref::<gtk::Label>().map(|l| l.label()));
+                        }
+                        walk(&ch, depth + 1);
+                        c = ch.next_sibling();
+                    }
+                }
+                walk(win.upcast_ref(), 0);
+            });
+        }
     }
 
     /// Signs out of the panel on screen, back to the sign-in form with [reason].

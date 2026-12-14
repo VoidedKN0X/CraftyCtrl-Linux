@@ -589,7 +589,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&hb);
     tv.set_content(Some(&overlay));
-    let page = adw::NavigationPage::builder().title(name).child(&tv).build();
+    let page = adw::NavigationPage::builder().title(if name.is_empty() { "CraftyCtrl" } else { name }).child(&tv).build();
     {
         let p2 = pg.clone();
         page.connect_shown(move |_| {
@@ -1046,7 +1046,8 @@ fn power_controls(pg: &Rc<Page>, state: Option<ServerState>) -> gtk::Widget {
     let idle = pending.is_none();
     let live = matches!(state, Some(ServerState::Running) | Some(ServerState::Starting));
     let make = |a: Power| {
-        let c = hbox(6);
+        // Icon above the word, so the three buttons fit on a narrow phone in every language.
+        let c = vbox(2);
         c.set_halign(gtk::Align::Center);
         if pending == Some(a) {
             c.append(&adw::Spinner::new());
@@ -1055,8 +1056,9 @@ fn power_controls(pg: &Rc<Page>, state: Option<ServerState>) -> gtk::Widget {
         }
         let l = gtk::Label::new(Some(a.label()));
         l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        l.add_css_class("caption-heading");
         c.append(&l);
-        let b = gtk::Button::builder().child(&c).hexpand(true).sensitive(idle).build();
+        let b = gtk::Button::builder().child(&c).hexpand(true).sensitive(idle).tooltip_text(a.label()).build();
         b.add_css_class("power-button");
         if a == Power::Kill {
             b.add_css_class("danger-text");

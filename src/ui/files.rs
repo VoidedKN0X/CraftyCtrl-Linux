@@ -84,6 +84,8 @@ pub fn stats_tab(ctx: &Rc<Ctx>) -> gtk::Widget {
     let title = ctrl_label("");
     title.set_hexpand(true);
     title.set_valign(gtk::Align::Center);
+    // "LIVE, SEIT DU DIESEN SERVER GEÖFFNET HAST" wraps instead of widening the page.
+    title.set_wrap(true);
     head.append(&title);
     let refresh = gtk::Stack::new();
     let rbtn = icon_btn("view-refresh-symbolic", t("Refresh"));

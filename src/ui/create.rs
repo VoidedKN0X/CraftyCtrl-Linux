@@ -623,7 +623,7 @@ impl Form {
         self.set_busy(false);
         let d = &self.done;
         clear(d);
-        let icon = gtk::Image::from_icon_name("emblem-ok-symbolic");
+        let icon = gtk::Image::from_icon_name("object-select-symbolic");
         icon.set_pixel_size(56);
         icon.add_css_class("accent");
         d.append(&icon);

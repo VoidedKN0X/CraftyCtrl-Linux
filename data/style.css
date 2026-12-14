@@ -29,6 +29,7 @@ entry, .entry { border-radius: 14px; }
 .hero-number { font-size: 56px; font-weight: 300; letter-spacing: -2px; }
 .hero-unit { font-size: 22px; opacity: 0.7; }
 .metric-value { font-size: 24px; font-weight: 400; letter-spacing: -0.5px; }
+.metric-value.long { font-size: 19px; }
 .metric-unit { color: var(--ctrl-muted); font-size: 13px; }
 .ctrl-progress { min-height: 6px; }
 .ctrl-progress > trough { min-height: 6px; border-radius: 3px; background: var(--ctrl-raised); }
