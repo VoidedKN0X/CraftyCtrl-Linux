@@ -586,7 +586,12 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     let tabbar = tab_bar(&stack, &names);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
-    overlay.add_overlay(&tabbar);
+    // Frosted like the home screen's (ServerDetailScreen.kt): the tab under the bar is blurred.
+    stack.add_css_class("blur-source");
+    let bar_blur = crate::ui::blurbar::BlurBar::new(&tabbar, &stack, 999.0, false);
+    bar_blur.set_halign(gtk::Align::Center);
+    bar_blur.set_valign(gtk::Align::End);
+    overlay.add_overlay(&bar_blur);
     overlay.add_overlay(&egg);
     // The console streams only while its tab shows; the stats while the page is on screen.
     {
