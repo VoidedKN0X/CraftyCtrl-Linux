@@ -3,7 +3,7 @@
 A native GTK4/libadwaita version of [CraftyCtrl](https://github.com/VoidedKN0X/CraftyCtrl), the app that
 manages your Minecraft servers on [Crafty Controller 4](https://craftycontrol.com), for Linux phones
 (postmarketOS/Alpine, Phosh). Written in Rust against Crafty's REST API v2 and its WebSocket, with the
-Ctrl series look of the Android app. No Android runtime, no emulation, no web view.
+Android app's Ctrl Tonal look. No Android runtime, no emulation, no web view.
 
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
@@ -78,8 +78,16 @@ CraftyCtrl is locked), fingerprint unlock through fprintd, a wait after wrong PI
 (with player names) is encrypted at rest.
 
 **Everything else**: back up and restore settings to a file (the Android app's format; never a login,
-address or PIN), System/Light/Dark/Black themes, colour from the system accent, reduce transparency, and
-English, Dutch, French and German following the phone's language. Tap a server's name seven times.
+address or PIN), System/Light/Dark/Black themes, and English, Dutch, French and German following the
+phone's language. Tap a server's name seven times.
+
+**The look** (Ctrl Tonal, as CraftyCtrl 2.22 for Android): every screen is built from deep tones of one
+colour family (soft light ones in light mode), worked out from the phone's accent colour with **Colour from
+wallpaper** (on by default) or from CraftyCtrl's own mint; cards are solid rounded blocks one tone above the
+background, the floating tab bar is a see-through pill (solid with **Reduce transparency**) whose selected tab
+is a soft accent pill with its name, switches tick through feedbackd, sub screens have a square back button,
+and the players or CPU sit in a glowing ring. System fonts only, with the system monospace font for the
+console and files.
 
 ## Build
 
@@ -90,6 +98,13 @@ PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the ph
 scripts/make-release.sh                          # the release tarball
 cargo run                                        # run on this computer for testing
 ```
+
+For checking on a device: `CRAFTYCTRL_TEST=1` runs a test instance with its own app id and keyring items
+(use it with temporary `XDG_CONFIG_HOME`/`XDG_DATA_HOME`), `CRAFTYCTRL_LOGIN="<address> <api key>"` signs in,
+`CRAFTYCTRL_AUTO=ok|trust|…` answers the next dialog, `CRAFTYCTRL_TAB=servers|host`,
+`CRAFTYCTRL_PAGE=you|settings|server:<id>|…`, `CRAFTYCTRL_SERVER_TAB=overview|console|stats|files|backups|schedules`,
+`CRAFTYCTRL_EGG=1` plays the creeper on the server page, and `CRAFTYCTRL_WIDTHS=1` prints widgets wider than
+a 360 px phone.
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <CraftyCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
@@ -105,4 +120,7 @@ apps: CraftyCtrl asks for your fingerprint through fprintd or your app PIN inste
 confirmation alone when neither is set up, as Android does on a phone without a screen lock), the Android
 battery-optimisation and ntfy battery advice (Linux has no per-app battery limits), and the Android Keystore
 (the login and keys live in the keyring instead). On Android the ntfy app receives pushes; here CraftyCtrl
-subscribes to the ntfy server itself, so it does connect to the ntfy server you enter.
+subscribes to the ntfy server itself, so it does connect to the ntfy server you enter. The tab bar can't blur what
+scrolls under it (GTK has no backdrop blur; it is see-through in the bar tone instead), and "Colour from
+wallpaper" uses the accent colour picked in Phosh's settings, because Phosh offers no Material You palette from
+the wallpaper itself.

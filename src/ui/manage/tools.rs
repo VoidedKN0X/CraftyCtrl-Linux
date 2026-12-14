@@ -325,6 +325,8 @@ pub(super) fn logs_page(base: Rc<Base>) -> adw::NavigationPage {
     let w = Rc::downgrade(&me);
     let b = gtk::Button::from_icon_name("view-refresh-symbolic");
     b.set_tooltip_text(Some(t("Reload")));
+    b.add_css_class("icon-square");
+    b.set_valign(gtk::Align::Center);
     b.connect_clicked(move |_| {
         if let Some(me) = w.upgrade() {
             me.load();
@@ -497,6 +499,8 @@ fn viewer(base: &Rc<Base>, file: LogFile) {
     let w = Rc::downgrade(&me);
     let rb = gtk::Button::from_icon_name("view-refresh-symbolic");
     rb.set_tooltip_text(Some(t("Reload")));
+    rb.add_css_class("icon-square");
+    rb.set_valign(gtk::Align::Center);
     rb.connect_clicked(move |_| {
         if let Some(me) = w.upgrade() {
             me.load();

@@ -64,6 +64,8 @@ fn reload_on_unlock(win: &Window, page: &adw::NavigationPage, load: impl Fn() + 
 fn header_button(hb: &adw::HeaderBar, icon: &str, tooltip: &str, on: impl Fn() + 'static) -> gtk::Button {
     let b = gtk::Button::from_icon_name(icon);
     b.set_tooltip_text(Some(tooltip));
+    b.add_css_class("icon-square");
+    b.set_valign(gtk::Align::Center);
     b.connect_clicked(move |_| on());
     hb.pack_end(&b);
     b

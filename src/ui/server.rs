@@ -453,6 +453,27 @@ pub fn open(win: &Window, id: &str, name: &str) {
     win.push(&page(win, id, name));
 }
 
+/// Plays the creeper (EasterEgg.kt): a long-press buzz, 2.2 s on screen, then a 0.5 s fade.
+fn fire_egg(egg: &gtk::DrawingArea) {
+    haptic("button-pressed");
+    egg.set_opacity(1.0);
+    egg.set_visible(true);
+    let e2 = egg.clone();
+    glib::timeout_add_local_once(std::time::Duration::from_millis(2200), move || {
+        let start = glib::monotonic_time();
+        e2.add_tick_callback(move |w, _| {
+            let p = ((glib::monotonic_time() - start) as f64 / 500_000.0).min(1.0);
+            w.set_opacity(1.0 - p);
+            if p >= 1.0 {
+                w.set_visible(false);
+                glib::ControlFlow::Break
+            } else {
+                glib::ControlFlow::Continue
+            }
+        });
+    });
+}
+
 fn creeper(egg: &gtk::DrawingArea) {
     egg.set_draw_func(|_, cr, w, h| {
         cr.set_source_rgba(0.0, 0.0, 0.0, 0.6);
@@ -502,10 +523,9 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     ctx.load_info();
 
     // Header: the name (tap it seven times for the easter egg) with type and version under it, and the menu.
-    let hb = adw::HeaderBar::new();
-    let title = adw::WindowTitle::new(if name.trim().is_empty() { t("Server") } else { name }, "");
-    hb.set_title_widget(Some(&title));
-    let menu_btn = gtk::MenuButton::builder().icon_name("view-more-symbolic").tooltip_text(t("More")).build();
+    let bar = BackBar::new(if name.trim().is_empty() { t("Server") } else { name }, None, None);
+    let hb = bar.hb.clone();
+    let menu_btn = gtk::MenuButton::builder().icon_name("view-more-symbolic").tooltip_text(t("More")).css_classes(["icon-square"]).valign(gtk::Align::Center).build();
     hb.pack_end(&menu_btn);
     let egg = gtk::DrawingArea::new();
     egg.set_visible(false);
@@ -521,22 +541,26 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
             let n = if now - last <= 600 { n + 1 } else { 1 };
             if n >= 7 {
                 taps.set((0, now));
-                egg2.set_visible(true);
-                let e3 = egg2.clone();
-                glib::timeout_add_local_once(std::time::Duration::from_millis(2200), move || e3.set_visible(false));
+                fire_egg(&egg2);
             } else {
                 taps.set((n, now));
             }
         });
-        title.add_controller(click);
+        bar.title.add_controller(click);
+        // For checking on a device: CRAFTYCTRL_EGG=1 plays the creeper once the page is open.
+        if std::env::var("CRAFTYCTRL_EGG").is_ok() {
+            unsafe { std::env::remove_var("CRAFTYCTRL_EGG") };
+            let e2 = egg.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || fire_egg(&e2));
+        }
     }
     {
-        let (title, c2) = (title.clone(), ctx.clone());
+        let (bar, c2) = (bar.clone(), ctx.clone());
         ctx.listen(move |what| {
             if what == "info" || what == "stats" {
-                title.set_title(&c2.display_name());
+                bar.set_title(&c2.display_name());
                 let sub: Vec<String> = [c2.info.borrow().as_ref().and_then(|i| pretty_type(&i.kind)), c2.version()].into_iter().flatten().collect();
-                title.set_subtitle(&sub.join(" · "));
+                bar.set_subtitle(&sub.join(" · "));
             }
             true
         });
@@ -553,20 +577,16 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
         ("backups", t("Backups"), "crafty-backup-symbolic", backups_tab(&pg)),
         ("schedules", t("Schedules"), "alarm-symbolic", schedules_tab(&pg)),
     ];
+    let mut names = vec![];
     for (name, title, icon, w) in tabs {
         w.add_css_class("tab-content");
         stack.add_titled_with_icon(&w, Some(name), title, icon);
+        names.push((name, title, icon));
     }
-    let switcher = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Narrow).build();
-    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    bar.add_css_class("ctrl-tabbar");
-    bar.add_css_class("many");
-    bar.set_halign(gtk::Align::Center);
-    bar.set_valign(gtk::Align::End);
-    bar.append(&switcher);
+    let tabbar = tab_bar(&stack, &names);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
-    overlay.add_overlay(&bar);
+    overlay.add_overlay(&tabbar);
     overlay.add_overlay(&egg);
     // The console streams only while its tab shows; the stats while the page is on screen.
     {
@@ -851,6 +871,8 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
         let p2 = pg.clone();
         pull_to_refresh(&sw, move || p2.refresh_stats(true));
     }
+    // The ring stays from one refresh to the next, so it moves to the new value instead of starting over.
+    let ring = ring(true);
     let weak = Rc::downgrade(pg);
     let render = move || {
         let Some(pg) = weak.upgrade() else { return };
@@ -864,7 +886,7 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
             top.append(&spinner());
         }
         if let Some(s) = &s {
-            top.append(&status_hero(s, &ctx.live_samples.borrow()));
+            top.append(&status_hero(s, &ctx.live_samples.borrow(), &ring));
         }
         // Countdown, then the power buttons.
         let c = card(None);
@@ -947,8 +969,9 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
     sw.upcast()
 }
 
-/// The server's hero: players online (or CPU) in the ring on the accent card, then CPU and memory.
-fn status_hero(s: &ServerStats, samples: &[HistoryPoint]) -> gtk::Box {
+/// The server's hero (StatusHero): its state and uptime as a label row, players online (or CPU) in the
+/// ring, the CPU bars, then CPU and memory.
+fn status_hero(s: &ServerStats, samples: &[HistoryPoint], r: &Ring) -> gtk::Box {
     let b = vbox(10);
     let state = s.state();
     let detail: Option<String> = match state {
@@ -962,7 +985,9 @@ fn status_hero(s: &ServerStats, samples: &[HistoryPoint]) -> gtk::Box {
     if live {
         let show_players = s.players_known();
         let h = hero(&format!("{} · {}", state.label(), if show_players { t("Players") } else { "CPU" }), detail.as_deref());
-        let r = ring(160, true);
+        if let Some(p) = r.root.parent().and_downcast::<gtk::Box>() {
+            p.remove(&r.root);
+        }
         if show_players {
             let max = s.max.unwrap_or(0);
             r.set(if max > 0 { s.online.unwrap_or(0) as f64 / max as f64 } else { 0.0 }, &s.online.unwrap_or(0).to_string(), s.max.filter(|m| *m > 0).map(|m| format!(" / {m}")).as_deref());
@@ -972,7 +997,7 @@ fn status_hero(s: &ServerStats, samples: &[HistoryPoint]) -> gtk::Box {
         h.body.append(&r.root);
         let cpu: Vec<f32> = samples.iter().filter_map(|p| p.cpu.map(|c| c as f32)).collect();
         if cpu.len() >= 2 {
-            h.body.append(&bars(Rc::new(RefCell::new(cpu)), 100.0, 24, 36));
+            h.body.append(&bars(Rc::new(RefCell::new(cpu)), 100.0, 24, 34));
         }
         if let Some(d) = &s.description {
             let l = label(d, &["caption"]);
@@ -998,7 +1023,7 @@ fn status_hero(s: &ServerStats, samples: &[HistoryPoint]) -> gtk::Box {
         row.append(&m2.root);
         b.append(&row);
     } else {
-        // Not running: no accent hero, just the state in a plain card.
+        // Not running: no hero, just the state in a plain card.
         let c = card(None);
         c.append(&ctrl_label(t("Status")));
         let row = hbox(8);
@@ -1008,7 +1033,9 @@ fn status_hero(s: &ServerStats, samples: &[HistoryPoint]) -> gtk::Box {
         l.set_xalign(0.0);
         l.set_hexpand(true);
         row.append(&l);
-        row.append(&square(ServerState::class(Some(state))));
+        let sq = square(ServerState::class(Some(state)));
+        sq.add_css_class("big");
+        row.append(&sq);
         c.append(&row);
         if let Some(d) = detail {
             c.append(&label(&d, &["data"]));

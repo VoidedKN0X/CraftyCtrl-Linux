@@ -9,6 +9,7 @@ use adw::prelude::*;
 use gtk::glib;
 
 use crate::api::models::*;
+use crate::ui::ctrl::BackBar;
 use crate::api::CraftyError;
 use crate::i18n::{f, t};
 use crate::rt;
@@ -84,7 +85,7 @@ pub fn stats_tab(ctx: &Rc<Ctx>) -> gtk::Widget {
     let title = ctrl_label("");
     title.set_hexpand(true);
     title.set_valign(gtk::Align::Center);
-    // "LIVE, SEIT DU DIESEN SERVER GEÖFFNET HAST" wraps instead of widening the page.
+    // "Live, seit du diesen Server geöffnet hast" wraps instead of widening the page.
     title.set_wrap(true);
     head.append(&title);
     let refresh = gtk::Stack::new();
@@ -164,7 +165,7 @@ impl Stats {
     fn render_top(self: &Rc<Self>) {
         let use_history = self.use_history();
         let h = self.history.borrow();
-        self.title.set_label(&if use_history { t("History from Crafty") } else { t("Live, since you opened this server") }.to_uppercase());
+        self.title.set_label(&if use_history { t("History from Crafty") } else { t("Live, since you opened this server") });
         self.refresh.set_visible_child_name(if h.loading { "spinner" } else { "button" });
         clear(&self.top);
         if use_history {
@@ -195,12 +196,7 @@ impl Stats {
         let stats = self.ctx.stats.borrow().clone();
         let span = span_label(&points);
         // CPU is the primary metric (accent); memory and players are the text colour and grey.
-        let dark = adw::StyleManager::default().is_dark();
-        let (cpu_c, mem_c, players_c) = if dark {
-            ((0x34, 0xD3, 0x99), (0xF4, 0xF5, 0xF7), (0x8E, 0x92, 0x9B))
-        } else {
-            ((0x0B, 0x7A, 0x5C), (0x11, 0x12, 0x16), (0x5E, 0x62, 0x6C))
-        };
+        let (cpu_c, mem_c, players_c): (Pick, Pick, Pick) = (|p| p.accent_text, |p| p.text, |p| p.muted);
         clear(&self.charts);
         let pct = |v: f64| format!("{v:.0}%");
         let cur_cpu = stats.as_ref().and_then(|s| s.cpu).map(|c| format!("{c:.1}%")).unwrap_or_else(|| "—".into());
@@ -229,7 +225,10 @@ fn players_text(online: Option<i64>, max: Option<i64>) -> String {
 }
 
 /// A chart card: label and current value, the line, then min / avg / max.
-fn chart_card(title: &str, current: &str, values: Vec<(i64, Option<f64>)>, rgb: (u8, u8, u8), max: Option<f64>, footer: Option<&str>, fmt: &dyn Fn(f64) -> String) -> gtk::Box {
+/// Picks a chart's colour from the palette (Charts.kt ChartCpu, ChartMem, ChartPlayers).
+type Pick = fn(&crate::theme::Palette) -> crate::theme::Rgb;
+
+fn chart_card(title: &str, current: &str, values: Vec<(i64, Option<f64>)>, color: Pick, max: Option<f64>, footer: Option<&str>, fmt: &dyn Fn(f64) -> String) -> gtk::Box {
     let c = card(None);
     let head = hbox(8);
     let l = ctrl_label(title);
@@ -237,8 +236,7 @@ fn chart_card(title: &str, current: &str, values: Vec<(i64, Option<f64>)>, rgb: 
     l.set_valign(gtk::Align::Center);
     head.append(&l);
     let cur = gtk::Label::new(Some(current));
-    cur.add_css_class("mono");
-    cur.add_css_class("title-2");
+    cur.add_css_class("chart-value");
     head.append(&cur);
     c.append(&head);
     let present: Vec<(i64, f64)> = values.into_iter().filter_map(|(x, v)| v.map(|v| (x, v))).collect();
@@ -246,12 +244,12 @@ fn chart_card(title: &str, current: &str, values: Vec<(i64, Option<f64>)>, rgb: 
         let vals: Vec<f64> = present.iter().map(|p| p.1).collect();
         let (min, maxv) = vals.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
         let avg = vals.iter().sum::<f64>() / vals.len() as f64;
-        let chart = line_chart(present, max, (rgb.0 as f64 / 255.0, rgb.1 as f64 / 255.0, rgb.2 as f64 / 255.0));
+        let chart = line_chart(present, max, color);
         chart.set_content_height(110);
         c.append(&chart);
         let row = hbox(18);
         for (tpl, v) in [("min {value}", min), ("avg {value}", avg), ("max {value}", maxv)] {
-            row.append(&label(&f(tpl, &[("value", &fmt(v))]), &["data"]));
+            row.append(&label(&f(tpl, &[("value", &fmt(v))]), &["data", "mono"]));
         }
         c.append(&row);
     } else {
@@ -1033,7 +1031,7 @@ struct Editor {
     path: String,
     name: String,
     page: glib::WeakRef<adw::NavigationPage>,
-    title: adw::WindowTitle,
+    title: BackBar,
     content: gtk::Stack,
     error_box: gtk::Box,
     buffer: gtk::TextBuffer,
@@ -1046,14 +1044,14 @@ struct Editor {
 pub fn editor_page(win: &Window, server_id: &str, path: &str) -> adw::NavigationPage {
     let name = path.rsplit('/').next().unwrap_or(path).to_string();
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    hb.set_show_back_button(false);
-    let title = adw::WindowTitle::new(&name, path);
-    hb.set_title_widget(Some(&title));
-    let back = icon_btn("go-previous-symbolic", t("Back"));
-    hb.pack_start(&back);
+    // The back button asks about unsaved changes first.
+    let title = BackBar::new(&name, Some(path), Some(Box::new(|| {})));
+    let hb = title.hb.clone();
+    let back = title.back.clone();
     let save = gtk::Stack::new();
     let save_btn = icon_btn("document-save-symbolic", t("Save"));
+    save_btn.remove_css_class("flat");
+    save_btn.add_css_class("icon-square");
     save_btn.set_sensitive(false);
     save.add_named(&save_btn, Some("button"));
     let spin = adw::Spinner::new();

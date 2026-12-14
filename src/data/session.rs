@@ -113,7 +113,7 @@ pub fn last_username() -> String {
 // ---------- The keyring ----------
 
 fn attrs(kind: &str, panel: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", "com.vknxworks.CraftyCtrl".to_string()), ("kind", kind.to_string()), ("panel", panel.to_string())])
+    HashMap::from([("application", crate::app_id().to_string()), ("kind", kind.to_string()), ("panel", panel.to_string())])
 }
 
 async fn keyring() -> Option<oo7::Keyring> {
@@ -254,7 +254,7 @@ pub async fn sign_out() {
 pub async fn wipe() {
     if let Some(kr) = keyring().await {
         for kind in ["token", "token-bg"] {
-            let _ = kr.delete(&HashMap::from([("application", "com.vknxworks.CraftyCtrl"), ("kind", kind)])).await;
+            let _ = kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", kind)])).await;
         }
     }
     write(&Stored::default());

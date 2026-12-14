@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The Ctrl / Pulse building blocks (Ctrl.kt, Pulse.kt, Components.kt, Charts.kt): the wordmark, the
-//! profile picture, mono labels, the screen header, cards, the accent hero with its ring, metric cards,
-//! list rows with a status square, meters, sparkline bars and line charts.
+//! The Ctrl Tonal building blocks (Ctrl.kt, Pulse.kt, Island.kt, Series.kt, Charts.kt): the wordmark, the
+//! profile picture, labels, the screen header, cards, the hero ring, metric readouts, list rows with a
+//! status square, meters, sparkline bars, line charts, the floating tab bar and sub screen top bars.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -13,18 +13,17 @@ use crate::i18n::t;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
-/// "CRAFTY/CTRL" with the slash in the accent colour.
+/// CtrlWordmark: "CraftyCtrl" in the muted tone (titleSmall).
 pub fn wordmark(name: &str) -> gtk::Label {
-    let l = gtk::Label::new(None);
-    l.set_markup(&format!("{}<span foreground=\"#34D399\">/</span>CTRL", glib::markup_escape_text(&name.to_uppercase())));
+    let l = gtk::Label::new(Some(&format!("{name}Ctrl")));
     l.add_css_class("wordmark");
     l.set_xalign(0.0);
     l
 }
 
-/// Section label: mono, upper case, wide tracking, muted.
+/// CtrlLabel: a small muted label (the system font, 11, medium; no capitals since Pulse).
 pub fn ctrl_label(text: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(&text.to_uppercase()));
+    let l = gtk::Label::new(Some(text));
     l.add_css_class("ctrl-label");
     l.set_xalign(0.0);
     l
@@ -41,7 +40,8 @@ pub fn initials_of(name: &str) -> String {
     s.to_uppercase()
 }
 
-/// The profile picture at the top right: initials (or the figure), with an accent square while connected.
+/// CtrlAvatar: the profile picture at the top right, a 44 px rounded square with the initials (or the
+/// figure), and a small accent square at the corner while connected.
 pub fn avatar_button(win: &Window, on: impl Fn() + 'static) -> gtk::Widget {
     let name = win.panel().and_then(|p| p.username).unwrap_or_default();
     let ini = initials_of(&name);
@@ -49,6 +49,7 @@ pub fn avatar_button(win: &Window, on: impl Fn() + 'static) -> gtk::Widget {
     b.add_css_class("avatar");
     b.set_valign(gtk::Align::Center);
     b.set_tooltip_text(Some(t("You")));
+    b.update_property(&[gtk::accessible::Property::Label(t("Account and settings"))]);
     if ini.is_empty() {
         b.set_icon_name("avatar-default-symbolic");
     } else {
@@ -60,14 +61,14 @@ pub fn avatar_button(win: &Window, on: impl Fn() + 'static) -> gtk::Widget {
     let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     dot.add_css_class("avatar-dot");
     dot.set_halign(gtk::Align::End);
-    dot.set_valign(gtk::Align::Start);
+    dot.set_valign(gtk::Align::End);
     dot.set_can_target(false);
     o.add_overlay(&dot);
     o.set_valign(gtk::Align::Center);
     o.upcast()
 }
 
-/// A 44 px rounded-square icon button with a hairline border (header actions).
+/// CtrlIconButton: a 44 px rounded-square icon button with a thin edge (back, close, header actions).
 pub fn icon_button(icon: &str, tooltip: &str, on: impl Fn() + 'static) -> gtk::Button {
     let b = gtk::Button::from_icon_name(icon);
     b.add_css_class("icon-square");
@@ -77,9 +78,10 @@ pub fn icon_button(icon: &str, tooltip: &str, on: impl Fn() + 'static) -> gtk::B
     b
 }
 
-/// Main-screen top bar: the wordmark on the left, actions and the profile picture on the right.
+/// CtrlMainTopBar: the wordmark on the left, actions and the profile picture on the right, 56 tall.
 pub fn main_top_bar(actions: &[gtk::Widget]) -> gtk::Box {
-    let b = hbox(8);
+    let b = hbox(10);
+    b.set_size_request(-1, 56);
     let w = wordmark("Crafty");
     w.set_hexpand(true);
     b.append(&w);
@@ -89,40 +91,34 @@ pub fn main_top_bar(actions: &[gtk::Widget]) -> gtk::Box {
     b
 }
 
-/// The big screen header: an icon and mono status label, the title, and a muted subtitle.
+/// CtrlHeader: a small label over the tab's title (24, semibold) and one muted line of context.
 pub struct Header {
     pub root: gtk::Box,
     pub label: gtk::Label,
     pub subtitle: gtk::Label,
 }
 
-pub fn header(icon: &str, label: &str, title: &str, subtitle: &str) -> Header {
+pub fn header(label: &str, title: &str, subtitle: &str) -> Header {
     let root = vbox(6);
     root.set_margin_top(14);
-    root.set_margin_bottom(18);
-    let top = hbox(8);
-    let img = gtk::Image::from_icon_name(icon);
-    img.add_css_class("accent-text");
-    top.append(&img);
+    root.set_margin_bottom(22);
     let l = ctrl_label(label);
-    l.add_css_class("accent-text");
-    top.append(&l);
-    root.append(&top);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    root.append(&l);
     let tl = gtk::Label::new(Some(title));
     tl.add_css_class("header-title");
     tl.set_xalign(0.0);
-    tl.set_wrap(true);
+    tl.set_ellipsize(gtk::pango::EllipsizeMode::End);
     root.append(&tl);
     let sub = gtk::Label::new(Some(subtitle));
     sub.add_css_class("data");
     sub.set_xalign(0.0);
-    sub.set_wrap(true);
-    sub.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
     root.append(&sub);
     Header { root, label: l, subtitle: sub }
 }
 
-/// A secondary card: surface fill, hairline border, 22 px corners, an optional mono label on top.
+/// CtrlCard: a solid rounded block in the surface tone (28 px corners), an optional label on top.
 pub fn card(title: Option<&str>) -> gtk::Box {
     let b = vbox(10);
     b.add_css_class("ctrl-card");
@@ -132,7 +128,7 @@ pub fn card(title: Option<&str>) -> gtk::Box {
     b
 }
 
-/// "key ........ value" inside a card.
+/// StatRow: the label on the left, the value muted on the right.
 pub fn stat_row(key: &str, value: &str) -> gtk::Box {
     let b = hbox(12);
     let k = gtk::Label::new(Some(key));
@@ -142,6 +138,7 @@ pub fn stat_row(key: &str, value: &str) -> gtk::Box {
     k.set_wrap(true);
     b.append(&k);
     let v = gtk::Label::new(Some(value));
+    v.add_css_class("data");
     v.set_xalign(1.0);
     v.set_wrap(true);
     v.set_wrap_mode(gtk::pango::WrapMode::WordChar);
@@ -163,7 +160,7 @@ pub fn progress(fraction: f64, accent: bool) -> gtk::ProgressBar {
     p
 }
 
-/// A meter: label, value text on the right, and a bar.
+/// Meter: label, value text on the right, and a bar that turns amber and red as it fills.
 pub fn meter(label: &str, percent: Option<f64>, detail: Option<&str>) -> gtk::Box {
     let b = vbox(6);
     let top = hbox(8);
@@ -183,12 +180,18 @@ pub fn meter(label: &str, percent: Option<f64>, detail: Option<&str>) -> gtk::Bo
     top.append(&d);
     b.append(&top);
     if let Some(p) = percent {
-        b.append(&progress(p / 100.0, false));
+        let bar = progress(p / 100.0, false);
+        if p >= 90.0 {
+            bar.add_css_class("critical");
+        } else if p >= 75.0 {
+            bar.add_css_class("warn");
+        }
+        b.append(&bar);
     }
     b
 }
 
-/// A metric card: mono label, a big value with a muted unit, an optional bar and caption.
+/// CtrlMetricCard: a label, a 30 px value with a muted unit, an optional bar and caption; no box (Pulse).
 pub struct Metric {
     pub root: gtk::Box,
     value: gtk::Label,
@@ -203,7 +206,7 @@ impl Metric {
         // The number keeps its room and the unit gives way first; a long one ("187.5 GB") is set a
         // little smaller so two cards still fit side by side on a 360 px phone.
         let n = value.chars().count();
-        if n > 6 {
+        if n > 4 {
             self.value.add_css_class("long");
         } else {
             self.value.remove_css_class("long");
@@ -224,8 +227,8 @@ impl Metric {
 }
 
 pub fn metric(label: &str, accent_bar: bool) -> Metric {
-    let root = vbox(8);
-    root.add_css_class("ctrl-card");
+    let root = vbox(10);
+    root.add_css_class("metric");
     root.set_hexpand(true);
     // Long translations ("SERVEURS EN MARCHE") shorten instead of widening the page.
     let l = ctrl_label(label);
@@ -234,7 +237,6 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     let row = hbox(0);
     let value = gtk::Label::new(None);
     value.add_css_class("metric-value");
-    value.add_css_class("mono");
     value.set_ellipsize(gtk::pango::EllipsizeMode::End);
     let unit = gtk::Label::new(None);
     unit.add_css_class("metric-unit");
@@ -254,72 +256,138 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     Metric { root, value, unit, bar, caption }
 }
 
-/// The ring of the Pulse hero: lit for [fraction], with the number inside.
+/// CtrlHeroRing: one ring showing [fraction] in the accent, a sweep from the accent to a lighter tint and
+/// back, over a soft glow, with the number inside. 236 by 236 with an 18 wide stroke; it fills up (and
+/// follows later changes) over 0.9 s.
 pub struct Ring {
     pub root: gtk::Overlay,
     area: gtk::DrawingArea,
-    fraction: Rc<Cell<f64>>,
+    shown: Rc<Cell<f64>>,
+    target: Rc<Cell<f64>>,
+    from: Rc<Cell<(f64, i64)>>,
     pub number: gtk::Label,
     pub unit: gtk::Label,
+    /// The label inside the ring under the number (PulseRingHero), hidden when empty.
+    pub label: gtk::Label,
 }
+
+const RING_SIZE: i32 = 236;
+const RING_STROKE: f64 = 18.0;
 
 impl Ring {
     pub fn set(&self, fraction: f64, value: &str, unit: Option<&str>) {
-        self.fraction.set(fraction.clamp(0.0, 1.0));
-        self.area.queue_draw();
+        let f = fraction.clamp(0.0, 1.0);
+        if (self.target.get() - f).abs() > 1e-6 {
+            self.from.set((self.shown.get(), glib::monotonic_time()));
+            self.target.set(f);
+            let (area, shown, target, from) = (self.area.clone(), self.shown.clone(), self.target.clone(), self.from.clone());
+            self.area.add_tick_callback(move |_, _| {
+                let (start, t0) = from.get();
+                let p = ((glib::monotonic_time() - t0) as f64 / 900_000.0).min(1.0);
+                let eased = 1.0 - (1.0 - p).powi(3);
+                shown.set(start + (target.get() - start) * eased);
+                area.queue_draw();
+                if p >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
+            });
+        }
         self.number.set_label(value);
+        // The number shrinks to fit inside the ring when it is long.
+        if value.chars().count() + unit.map(|u| u.chars().count()).unwrap_or(0) > 6 {
+            self.number.add_css_class("small");
+        } else {
+            self.number.remove_css_class("small");
+        }
         self.unit.set_label(unit.unwrap_or(""));
         self.unit.set_visible(unit.is_some());
     }
 }
 
-/// [on_hero]: drawn on the accent hero (dark strokes), else on the background (accent strokes).
-pub fn ring(size: i32, on_hero: bool) -> Ring {
+/// [big]: HeroNumber (64, bold) as on a server's page; else PulseRingHero's 56 with a label inside.
+pub fn ring(big: bool) -> Ring {
     let area = gtk::DrawingArea::new();
-    area.set_content_width(size);
-    area.set_content_height(size);
-    let fraction: Rc<Cell<f64>> = Rc::new(Cell::new(0.0));
-    let f2 = fraction.clone();
-    area.set_draw_func(move |a, cr, w, h| {
-        let c = a.color();
-        let (r, g, b) = if on_hero { (c.red() as f64, c.green() as f64, c.blue() as f64) } else { (0.204, 0.827, 0.6) };
-        let cx = w as f64 / 2.0;
-        let cy = h as f64 / 2.0;
-        let lw = (w.min(h) as f64 * 0.07).max(6.0);
-        let rad = w.min(h) as f64 / 2.0 - lw;
-        cr.set_line_width(lw);
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
-        cr.set_source_rgba(r, g, b, if on_hero { 0.18 } else { 0.16 });
-        cr.arc(cx, cy, rad, 0.0, std::f64::consts::TAU);
+    area.set_content_width(RING_SIZE);
+    area.set_content_height(RING_SIZE);
+    let shown: Rc<Cell<f64>> = Rc::new(Cell::new(0.0));
+    let sh = shown.clone();
+    area.set_draw_func(move |_, cr, w, h| {
+        let pal = crate::theme::palette();
+        let size = w.min(h) as f64;
+        let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
+        let r = size / 2.0 - (RING_STROKE / 2.0 + 8.0);
+        let set = |c: crate::theme::Rgb, a: f64| cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, a);
+        set(pal.ring_track, 1.0);
+        cr.set_line_width(RING_STROKE);
+        cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
         let _ = cr.stroke();
-        let fr = f2.get();
-        if fr > 0.0 {
-            cr.set_source_rgba(r, g, b, 1.0);
-            let start = -std::f64::consts::FRAC_PI_2;
-            cr.arc(cx, cy, rad, start, start + std::f64::consts::TAU * fr.max(0.01));
+        let sweep = sh.get() * std::f64::consts::TAU;
+        if sweep <= 0.0 {
+            return;
+        }
+        let start = -std::f64::consts::FRAC_PI_2;
+        let light = pal.accent.lerp(crate::theme::Rgb(1.0, 1.0, 1.0), 0.45);
+        // The glow: wide, faint strokes under the ring, in place of Compose's 14 dp blur.
+        let glow = if pal.dark { 0.55 } else { 0.35 };
+        cr.set_line_cap(gtk::cairo::LineCap::Round);
+        for (extra, a) in [(26.0, 0.10), (16.0, 0.16), (8.0, 0.24)] {
+            set(pal.accent, glow * a);
+            cr.set_line_width(RING_STROKE + extra);
+            cr.arc(cx, cy, r, start, start + sweep);
             let _ = cr.stroke();
+        }
+        // Drawn in short pieces so the colour runs along the ring: accent, lighter halfway round, accent.
+        cr.set_line_width(RING_STROKE);
+        let n = ((sweep / std::f64::consts::TAU) * 120.0).ceil().max(1.0) as usize;
+        for i in 0..n {
+            let a0 = start + sweep * i as f64 / n as f64;
+            let a1 = start + sweep * (i + 1) as f64 / n as f64;
+            let pos = ((a0 + a1) / 2.0 - start) / std::f64::consts::TAU;
+            let f = 1.0 - (pos * 2.0 - 1.0).abs();
+            set(pal.accent.lerp(light, f as f32), 1.0);
+            cr.set_line_cap(if i > 0 && i + 1 < n { gtk::cairo::LineCap::Butt } else { gtk::cairo::LineCap::Round });
+            cr.arc(cx, cy, r, a0, a1 + 0.002);
+            let _ = cr.stroke();
+        }
+    });
+    // The palette changed (light/dark, accent): draw again.
+    let weak = area.downgrade();
+    crate::theme::on_change(move || {
+        if let Some(a) = weak.upgrade() {
+            a.queue_draw();
         }
     });
     let root = gtk::Overlay::new();
     root.set_child(Some(&area));
     root.set_halign(gtk::Align::Center);
-    let inner = hbox(0);
+    let inner = vbox(0);
     inner.set_halign(gtk::Align::Center);
     inner.set_valign(gtk::Align::Center);
+    inner.set_margin_start(36);
+    inner.set_margin_end(36);
+    let row = hbox(0);
+    row.set_halign(gtk::Align::Center);
     let number = gtk::Label::new(None);
-    number.add_css_class("hero-number");
-    number.add_css_class("mono");
+    number.add_css_class(if big { "hero-number" } else { "ring-number" });
     let unit = gtk::Label::new(None);
-    unit.add_css_class("hero-unit");
+    unit.add_css_class(if big { "hero-unit" } else { "ring-unit" });
     unit.set_valign(gtk::Align::End);
-    unit.set_margin_bottom(12);
-    inner.append(&number);
-    inner.append(&unit);
+    unit.set_margin_bottom(if big { 10 } else { 8 });
+    row.append(&number);
+    row.append(&unit);
+    inner.append(&row);
+    let label = gtk::Label::new(None);
+    label.add_css_class("ring-label");
+    label.set_justify(gtk::Justification::Center);
+    label.set_wrap(true);
+    label.set_lines(2);
+    label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    label.set_max_width_chars(14);
+    label.set_visible(false);
+    inner.append(&label);
     root.add_overlay(&inner);
-    Ring { root, area, fraction, number, unit }
+    Ring { root, area, shown, target: Rc::new(Cell::new(0.0)), from: Rc::new(Cell::new((0.0, 0))), number, unit, label }
 }
 
-/// The hero card: accent fill, near-black content, a mono label row on top.
+/// CtrlHeroCard: no box, a label row (semibold, in the text colour) over the content.
 #[allow(dead_code)]
 pub struct Hero {
     pub root: gtk::Box,
@@ -329,91 +397,122 @@ pub struct Hero {
 }
 
 pub fn hero(label: &str, trailing: Option<&str>) -> Hero {
-    let root = vbox(10);
+    let root = vbox(14);
     root.add_css_class("ctrl-hero");
     let top = hbox(8);
     let l = ctrl_label(label);
+    l.add_css_class("strong");
     l.set_hexpand(true);
-    // Long translations ("EN MARCHE · JOUEURS" next to "ACTIF 3 H") must not widen the page.
+    // Long translations ("En marche · Joueurs" next to "Actif 3 h") must not widen the page.
     l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     top.append(&l);
     let tr = ctrl_label(trailing.unwrap_or(""));
+    tr.add_css_class("strong");
     tr.set_xalign(1.0);
     top.append(&tr);
     root.append(&top);
-    let body = vbox(8);
+    let body = vbox(14);
     root.append(&body);
     Hero { root, label: l, trailing: tr, body }
 }
 
-/// The Pulse ring hero of the home tabs: the number in a ring, a line and a sub line under it.
+/// PulseRingHero: the ring with a big number and its label inside, then a line and a quieter sub line
+/// under it, straight on the background.
 #[allow(dead_code)]
 pub struct RingHero {
     pub root: gtk::Box,
     pub ring: Ring,
-    pub label: gtk::Label,
     pub line: gtk::Label,
     pub sub: gtk::Label,
 }
 
-pub fn ring_hero(label: &str) -> RingHero {
-    let root = vbox(10);
-    root.add_css_class("ctrl-card");
-    let l = ctrl_label(label);
-    root.append(&l);
-    let r = ring(170, false);
-    root.append(&r.root);
-    let line = gtk::Label::new(None);
-    line.add_css_class("mono");
-    line.set_halign(gtk::Align::Center);
-    root.append(&line);
-    let sub = gtk::Label::new(None);
-    sub.add_css_class("data");
-    sub.set_halign(gtk::Align::Center);
-    root.append(&sub);
-    RingHero { root, ring: r, label: l, line, sub }
+impl RingHero {
+    pub fn set_line(&self, text: Option<&str>) {
+        self.line.set_label(text.unwrap_or(""));
+        self.line.set_visible(text.is_some());
+    }
+    pub fn set_sub(&self, text: Option<&str>) {
+        self.sub.set_label(text.unwrap_or(""));
+        self.sub.set_visible(text.is_some());
+    }
 }
 
-/// Sparkline bars: the newest [count] values, scaled to [max].
+pub fn ring_hero(label: &str) -> RingHero {
+    let root = vbox(0);
+    root.add_css_class("ring-hero");
+    let r = ring(false);
+    r.label.set_label(label);
+    r.label.set_visible(true);
+    root.append(&r.root);
+    let line = gtk::Label::new(None);
+    line.add_css_class("ring-line");
+    line.set_justify(gtk::Justification::Center);
+    line.set_wrap(true);
+    line.set_margin_top(10);
+    root.append(&line);
+    let sub = gtk::Label::new(None);
+    sub.add_css_class("ring-sub");
+    sub.set_justify(gtk::Justification::Center);
+    sub.set_wrap(true);
+    root.append(&sub);
+    RingHero { root, ring: r, line, sub }
+}
+
+/// HeroBars: the newest [count] values as bars scaled to [max], in the text colour; the newest four at
+/// full strength, empty slots as faint stubs.
 pub fn bars(values: Rc<RefCell<Vec<f32>>>, max: f32, count: usize, height: i32) -> gtk::DrawingArea {
     let a = gtk::DrawingArea::new();
     a.set_content_height(height);
     a.set_hexpand(true);
-    a.set_draw_func(move |a, cr, w, h| {
-        let c = a.color();
+    a.set_draw_func(move |_, cr, w, h| {
+        let c = crate::theme::palette().text;
         let v = values.borrow();
         let shown: Vec<f32> = v.iter().rev().take(count).rev().copied().collect();
-        if shown.is_empty() {
-            return;
-        }
-        let gap = 3.0;
+        let gap = 4.0;
         let bw = ((w as f64 - gap * (count as f64 - 1.0)) / count as f64).max(1.0);
         let offset = count - shown.len();
-        for (i, val) in shown.iter().enumerate() {
-            let frac = (*val / max).clamp(0.03, 1.0) as f64;
-            let bh = h as f64 * frac;
-            let x = (offset + i) as f64 * (bw + gap);
-            let alpha = if i + 6 >= shown.len() { 1.0 } else { 0.45 };
-            cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, alpha);
-            cr.rectangle(x, h as f64 - bh, bw, bh);
+        let bar = |x: f64, bh: f64, alpha: f64| {
+            cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, alpha);
+            let r = 2.0f64.min(bw / 2.0).min(bh / 2.0);
+            let (y, x1, y1) = (h as f64 - bh, x + bw, h as f64);
+            cr.new_sub_path();
+            cr.arc(x1 - r, y + r, r, -std::f64::consts::FRAC_PI_2, 0.0);
+            cr.arc(x1 - r, y1 - r, r, 0.0, std::f64::consts::FRAC_PI_2);
+            cr.arc(x + r, y1 - r, r, std::f64::consts::FRAC_PI_2, std::f64::consts::PI);
+            cr.arc(x + r, y + r, r, std::f64::consts::PI, 1.5 * std::f64::consts::PI);
+            cr.close_path();
             let _ = cr.fill();
+        };
+        for i in 0..offset {
+            bar(i as f64 * (bw + gap), h as f64 * 0.06, 0.18);
+        }
+        for (i, val) in shown.iter().enumerate() {
+            let frac = (*val / max).clamp(0.06, 1.0) as f64;
+            let alpha = if i + 4 >= shown.len() { 1.0 } else { 0.55 };
+            bar((offset + i) as f64 * (bw + gap), h as f64 * frac, alpha);
         }
     });
     a
 }
-
-/// A line chart of [points] (time, value), 0..[max] (None: scaled to the data), with a faint grid.
-pub fn line_chart(points: Vec<(i64, f64)>, max: Option<f64>, color: (f64, f64, f64)) -> gtk::DrawingArea {
+/// LineChart: one series of [points] (time, value), 0..[max] (None: scaled to the data), over a baseline
+/// and three faint grid lines, with a fill fading down from the line. [color] picks the series' colour
+/// from the palette in use when it's drawn.
+pub fn line_chart(points: Vec<(i64, f64)>, max: Option<f64>, color: fn(&crate::theme::Palette) -> crate::theme::Rgb) -> gtk::DrawingArea {
     let a = gtk::DrawingArea::new();
     a.set_content_height(150);
     a.set_hexpand(true);
-    a.set_draw_func(move |a, cr, w, h| {
-        let fg = a.color();
+    a.set_draw_func(move |_, cr, w, h| {
+        let pal = crate::theme::palette();
+        let c = color(&pal);
+        let (r, g, b) = (c.0 as f64, c.1 as f64, c.2 as f64);
+        let grid = pal.ring_track;
         let (w, h) = (w as f64, h as f64);
-        cr.set_source_rgba(fg.red() as f64, fg.green() as f64, fg.blue() as f64, 0.10);
+        cr.set_source_rgb(grid.0 as f64, grid.1 as f64, grid.2 as f64);
         cr.set_line_width(1.0);
-        for i in 0..=4 {
-            let y = (h - 1.0) * i as f64 / 4.0 + 0.5;
+        cr.move_to(0.0, h - 0.5);
+        cr.line_to(w, h - 0.5);
+        for i in 1..=3 {
+            let y = (h * i as f64 / 4.0).floor() + 0.5;
             cr.move_to(0.0, y);
             cr.line_to(w, y);
         }
@@ -425,8 +524,11 @@ pub fn line_chart(points: Vec<(i64, f64)>, max: Option<f64>, color: (f64, f64, f
         let t1 = points.last().unwrap().0 as f64;
         let span = (t1 - t0).max(1.0);
         let top = max.unwrap_or_else(|| points.iter().map(|p| p.1).fold(1.0, f64::max) * 1.15).max(1.0);
-        let xy = |p: &(i64, f64)| ((p.0 as f64 - t0) / span * w, h - (p.1 / top).clamp(0.0, 1.0) * (h - 4.0) - 2.0);
-        cr.set_source_rgba(color.0, color.1, color.2, 0.18);
+        let xy = |p: &(i64, f64)| ((p.0 as f64 - t0) / span * w, h - (p.1 / top).clamp(0.0, 1.0) * (h - 2.0) - 1.0);
+        let fill = gtk::cairo::LinearGradient::new(0.0, 0.0, 0.0, h);
+        fill.add_color_stop_rgba(0.0, r, g, b, 0.28);
+        fill.add_color_stop_rgba(1.0, r, g, b, 0.0);
+        let _ = cr.set_source(&fill);
         let (x0, _) = xy(&points[0]);
         cr.move_to(x0, h);
         for p in &points {
@@ -437,14 +539,21 @@ pub fn line_chart(points: Vec<(i64, f64)>, max: Option<f64>, color: (f64, f64, f
         cr.line_to(xl, h);
         cr.close_path();
         let _ = cr.fill();
-        cr.set_source_rgb(color.0, color.1, color.2);
+        cr.set_source_rgb(r, g, b);
         cr.set_line_width(2.0);
         cr.set_line_join(gtk::cairo::LineJoin::Round);
+        cr.set_line_cap(gtk::cairo::LineCap::Round);
         for (i, p) in points.iter().enumerate() {
             let (x, y) = xy(p);
             if i == 0 { cr.move_to(x, y) } else { cr.line_to(x, y) }
         }
         let _ = cr.stroke();
+    });
+    let weak = a.downgrade();
+    crate::theme::on_change(move || {
+        if let Some(a) = weak.upgrade() {
+            a.queue_draw();
+        }
     });
     a
 }
@@ -492,13 +601,14 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
     let root = gtk::Button::new();
     root.add_css_class("flat");
     root.add_css_class("ctrl-row");
-    let b = hbox(12);
+    let b = hbox(14);
     let meta = gtk::Label::new(None);
     meta.add_css_class("data");
-    meta.set_width_chars(6);
+    meta.set_width_chars(5);
+    meta.set_max_width_chars(9);
+    meta.set_ellipsize(gtk::pango::EllipsizeMode::End);
     meta.set_xalign(0.0);
-    meta.set_valign(gtk::Align::Start);
-    meta.set_margin_top(3);
+    meta.set_valign(gtk::Align::Center);
     b.append(&meta);
     let mid = vbox(2);
     mid.set_hexpand(true);
@@ -510,12 +620,12 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
     let subtitle = gtk::Label::new(None);
     subtitle.add_css_class("data");
     subtitle.set_xalign(0.0);
-    subtitle.set_wrap(true);
+    subtitle.set_ellipsize(gtk::pango::EllipsizeMode::End);
     mid.append(&subtitle);
+    mid.set_valign(gtk::Align::Center);
     b.append(&mid);
-    let right = hbox(6);
-    right.set_valign(gtk::Align::Start);
-    right.set_margin_top(4);
+    let right = hbox(14);
+    right.set_valign(gtk::Align::Center);
     let status = gtk::Label::new(None);
     status.add_css_class("status-text");
     let sq = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -594,14 +704,112 @@ pub fn pull_to_refresh(sw: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
     });
 }
 
-/// A pushed page with a back button and a title (CtrlTopBar).
+/// A sub screen's top bar (CtrlTopBar): a 44 px square back button with a thin edge, then the title in
+/// bold on the left with an optional muted line under it, and actions on the right (pack_end).
+#[derive(Clone)]
+pub struct BackBar {
+    pub hb: adw::HeaderBar,
+    pub back: gtk::Button,
+    pub title: gtk::Label,
+    pub subtitle: gtk::Label,
+}
+
+impl BackBar {
+    /// [on_back]: None goes back a page (navigation.pop).
+    pub fn new(title: &str, subtitle: Option<&str>, on_back: Option<Box<dyn Fn()>>) -> BackBar {
+        let hb = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+        hb.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+        let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["icon-square", "back-button"]).valign(gtk::Align::Center).build();
+        match on_back {
+            Some(f) => {
+                back.connect_clicked(move |_| f());
+            }
+            None => back.set_action_name(Some("navigation.pop")),
+        }
+        hb.pack_start(&back);
+        let tl = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build();
+        let sl = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-sub"]).build();
+        let tb = vbox(0);
+        tb.set_valign(gtk::Align::Center);
+        tb.append(&tl);
+        tb.append(&sl);
+        hb.pack_start(&tb);
+        let me = BackBar { hb, back, title: tl, subtitle: sl };
+        me.set_title(title);
+        me.set_subtitle(subtitle.unwrap_or(""));
+        me
+    }
+
+    pub fn set_title(&self, text: &str) {
+        self.title.set_label(text);
+        self.title.set_visible(!text.is_empty());
+    }
+
+    pub fn set_subtitle(&self, text: &str) {
+        self.subtitle.set_label(text);
+        self.subtitle.set_visible(!text.is_empty());
+    }
+}
+
+/// A pushed page with the CtrlTopBar; actions go on the returned header bar (pack_end).
 pub fn sub_page(title: &str, subtitle: Option<&str>, child: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar) {
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
-    let wt = adw::WindowTitle::new(title, subtitle.unwrap_or(""));
-    hb.set_title_widget(Some(&wt));
-    tv.add_top_bar(&hb);
+    let bar = BackBar::new(title, subtitle, None);
+    tv.add_top_bar(&bar.hb);
     tv.set_content(Some(child));
-    (adw::NavigationPage::builder().title(title).child(&tv).build(), hb)
+    (adw::NavigationPage::builder().title(title).child(&tv).build(), bar.hb)
+}
+
+/// The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, centred, in the see-through
+/// bar tone with a thin edge and a soft shadow. The selected tab is a soft pill of a deeper accent tone
+/// with its icon and name; the others show just their icon. A light tick when the tab changes.
+pub fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, if tabs.len() > 3 { 0 } else { 2 });
+    bar.add_css_class("ctrl-tabbar");
+    if tabs.len() > 3 {
+        bar.add_css_class("many");
+    }
+    bar.set_halign(gtk::Align::Center);
+    bar.set_valign(gtk::Align::End);
+    let mut parts: Vec<(&'static str, gtk::Button, gtk::Image, gtk::Label)> = vec![];
+    for (name, title, icon_name) in tabs {
+        let img = gtk::Image::from_icon_name(icon_name);
+        let label = gtk::Label::builder().label(*title).css_classes(["ctrl-tab-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build();
+        if tabs.len() > 3 {
+            label.set_max_width_chars(8);
+        }
+        let inner = gtk::Box::new(gtk::Orientation::Horizontal, if tabs.len() > 3 { 6 } else { 8 });
+        inner.set_halign(gtk::Align::Center);
+        inner.append(&img);
+        inner.append(&label);
+        let b = gtk::Button::builder().child(&inner).css_classes(["ctrl-tab"]).tooltip_text(*title).build();
+        b.update_property(&[gtk::accessible::Property::Label(title)]);
+        let (st, n) = (stack.clone(), *name);
+        b.connect_clicked(move |_| {
+            if st.visible_child_name().as_deref() != Some(n) {
+                haptic("button-pressed");
+            }
+            st.set_visible_child_name(n);
+        });
+        bar.append(&b);
+        parts.push((name, b, img, label));
+    }
+    let update = move |st: &adw::ViewStack| {
+        let cur = st.visible_child_name();
+        for (name, b, img, label) in &parts {
+            let sel = cur.as_deref() == Some(*name);
+            if sel {
+                b.add_css_class("selected");
+            } else {
+                b.remove_css_class("selected");
+            }
+            img.set_pixel_size(if sel { 18 } else { 20 });
+            label.set_visible(sel);
+            b.set_has_tooltip(!sel);
+        }
+    };
+    update(stack);
+    stack.connect_visible_child_name_notify(update);
+    bar
 }
 

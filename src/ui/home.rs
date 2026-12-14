@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Home (ServerListScreen.kt): Servers and Host as tabs on the floating glass tab bar. Live stats come
+//! Home (ServerListScreen.kt): Servers and Host as tabs on the floating tab bar. Live stats come
 //! over Crafty's dashboard WebSocket while the list is on screen, with a refresh on a timer as well.
 //! Broadcast (a chat message to every running server) and the profile picture sit at the top right.
 
@@ -282,24 +282,19 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     host.add_css_class("tab-content");
     stack.add_titled_with_icon(&host, Some("host"), t("Host"), "crafty-host-symbolic");
 
-    let switcher = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Narrow).build();
-    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    bar.add_css_class("ctrl-tabbar");
-    bar.set_halign(gtk::Align::Center);
-    bar.set_valign(gtk::Align::End);
-    bar.append(&switcher);
+    let bar = tab_bar(&stack, &[("servers", t("Servers"), "crafty-servers-symbolic"), ("host", t("Host"), "crafty-host-symbolic")]);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     overlay.add_overlay(&bar);
     // "New server", on the Servers tab.
     let fab = gtk::Button::new();
     fab.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(t("New server")).build()));
-    fab.add_css_class("suggested-action");
     fab.add_css_class("fab");
     fab.set_halign(gtk::Align::End);
     fab.set_valign(gtk::Align::End);
     fab.set_margin_end(16);
-    fab.set_margin_bottom(84);
+    // Above the floating tab bar (CtrlBottomBarSpace + 12).
+    fab.set_margin_bottom(112);
     {
         let w = win.clone();
         fab.connect_clicked(move |_| crate::ui::create::open(&w));
@@ -363,7 +358,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     col.append(&top_bar(st, true));
     let host = st.win.panel().map(|p| p.host()).unwrap_or_default();
     let not_encrypted = crate::data::trust::is_http(&st.api.base_url);
-    let hd = header("crafty-servers-symbolic", t("Panel · online"), t("Servers"), &host);
+    let hd = header(t("Panel · online"), t("Servers"), &host);
     col.append(&hd.root);
     let body = vbox(10);
     col.append(&body);
@@ -373,12 +368,14 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         pull_to_refresh(&sw, move || s2.refresh(true));
     }
     let rows: Rc<RefCell<Vec<(String, ListRow)>>> = Rc::new(RefCell::new(vec![]));
+    // The ring stays from one refresh to the next, so it moves to the new value instead of starting over.
+    let hero = ring_hero(t("Players online"));
     let me = Rc::downgrade(st);
     let render = move || {
         let Some(st) = me.upgrade() else { return };
         let list = st.rows.borrow().clone();
         let err = st.error.borrow().clone();
-        hd.label.set_label(&(if err.is_some() && list.is_empty() { t("Panel · unreachable") } else { t("Panel · online") }).to_uppercase());
+        hd.label.set_label(&(if err.is_some() && list.is_empty() { t("Panel · unreachable") } else { t("Panel · online") }));
         let mut sub = vec![host.clone()];
         if not_encrypted {
             sub.push(t("Not encrypted (HTTP)").into());
@@ -402,19 +399,22 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             body.append(&empty_state("crafty-servers-symbolic", t("No servers yet"), t("This account can't see any servers. Check its role in Crafty, or create one."), None));
             return;
         }
-        body.append(&overview(&st));
+        body.append(&overview(&st, &hero));
         if let Some(e) = err {
             let s2 = st.clone();
             body.append(&error_banner(&e, Some(Rc::new(move || s2.refresh(true)))));
         }
         let head = hbox(8);
         head.set_margin_top(12);
+        head.set_margin_bottom(6);
         let l = gtk::Label::new(Some(t("Servers")));
-        l.add_css_class("heading");
+        l.add_css_class("list-head");
         l.set_xalign(0.0);
         l.set_hexpand(true);
         head.append(&l);
-        let r = ctrl_label(&f("{running} / {total} running", &[("running", &st.running()), ("total", &list.len())]));
+        let r = gtk::Label::new(Some(&f("{running} / {total} running", &[("running", &st.running()), ("total", &list.len())]).to_uppercase()));
+        r.add_css_class("status-text");
+        r.add_css_class("dim-label");
         head.append(&r);
         body.append(&head);
         let list_box = vbox(0);
@@ -446,19 +446,19 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
 }
 
 /// Players online as the ring, then memory and storage.
-fn overview(st: &Rc<State>) -> gtk::Box {
+fn overview(st: &Rc<State>, hero: &RingHero) -> gtk::Box {
     let b = vbox(10);
+    b.set_margin_bottom(12);
     let rows = st.rows.borrow();
     let live: Vec<&ServerStats> = rows.iter().filter_map(|r| r.stats.as_ref().filter(|s| s.running)).collect();
     let players: i64 = live.iter().map(|s| s.online.unwrap_or(0)).sum();
     let max: i64 = live.iter().map(|s| s.max.unwrap_or(0)).sum();
     let h = st.host.borrow().clone();
-    let hero = ring_hero(t("Players online"));
     hero.ring.set(if max > 0 { players as f64 / max as f64 } else { 0.0 }, &players.to_string(), (max > 0).then(|| format!("/{max}")).as_deref());
-    hero.line.set_label(&format!("{} {}/{}", t("Servers running"), live.len(), rows.len()));
-    match h.as_ref().and_then(|h| h.cpu_percent) {
-        Some(c) => hero.sub.set_label(&format!("CPU {c:.0}%")),
-        None => hero.sub.set_visible(false),
+    hero.set_line(Some(&format!("{} {}/{}", t("Servers running"), live.len(), rows.len())));
+    hero.set_sub(h.as_ref().and_then(|h| h.cpu_percent).map(|c| format!("CPU {c:.0}%")).as_deref());
+    if let Some(p) = hero.root.parent().and_downcast::<gtk::Box>() {
+        p.remove(&hero.root);
     }
     b.append(&hero.root);
     if let Some(h) = h {
@@ -495,7 +495,7 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     col.set_margin_bottom(100);
     col.append(&top_bar(st, false));
     let host = st.win.panel().map(|p| p.host()).unwrap_or_default();
-    let hd = header("crafty-host-symbolic", t("Host · live"), t("Host"), &host);
+    let hd = header(t("Host · live"), t("Host"), &host);
     col.append(&hd.root);
     let body = vbox(10);
     col.append(&body);
@@ -504,6 +504,7 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         let s2 = st.clone();
         pull_to_refresh(&sw, move || s2.refresh(true));
     }
+    let hero = ring_hero(t("CPU load"));
     let me = Rc::downgrade(st);
     let render = move || {
         let Some(st) = me.upgrade() else { return };
@@ -537,13 +538,12 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             return;
         };
         // CPU as the ring, then servers running and players online.
-        let hero = ring_hero(t("CPU load"));
         hero.ring.set(h.cpu_percent.unwrap_or(0.0) / 100.0, &h.cpu_percent.map(|c| format!("{c:.0}")).unwrap_or_else(|| "—".into()), h.cpu_percent.map(|_| "%"));
-        match h.cpu_cores {
-            Some(c) => hero.line.set_label(&plural(c, "{n} core", "{n} cores", &[])),
-            None => hero.line.set_visible(false),
+        hero.set_line(h.cpu_cores.map(|c| plural(c, "{n} core", "{n} cores", &[])).as_deref());
+        hero.set_sub(None);
+        if let Some(p) = hero.root.parent().and_downcast::<gtk::Box>() {
+            p.remove(&hero.root);
         }
-        hero.sub.set_visible(false);
         body.append(&hero.root);
         let rows = st.rows.borrow().clone();
         let running = st.running();

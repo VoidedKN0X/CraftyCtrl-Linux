@@ -31,7 +31,6 @@
 "Uploading… {percent}%": "Envoi… {percent}%",
 "Use 24-hour time, e.g. 03:00": "Utilisez le format 24 heures, p. ex. 03:00",
 "Use a plain name, without / or \\.": "Utilisez un nom simple, sans / ni \\.",
-"Use the system's accent colour instead of this app's own": "Utiliser la couleur d'accent du système plutôt que celle de l'app",
 "Without this, the phone may suspend while the screen is off and checks pause, so alerts can arrive late. Uses more battery": "Sans cela, le téléphone peut se mettre en veille écran éteint et les vérifications s'interrompent, si bien que les alertes peuvent arriver en retard. Consomme plus de batterie",
 "You'll confirm with your fingerprint or app PIN when one is set up.": "Vous confirmerez avec votre empreinte ou le code PIN de l'app s'ils sont configurés.",
 "ntfy server": "Serveur ntfy"

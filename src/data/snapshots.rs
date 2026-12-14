@@ -41,7 +41,7 @@ fn read() -> State {
 }
 
 fn attrs() -> HashMap<&'static str, String> {
-    HashMap::from([("application", "com.vknxworks.CraftyCtrl".to_string()), ("kind", "data-key".to_string())])
+    HashMap::from([("application", crate::app_id().to_string()), ("kind", "data-key".to_string())])
 }
 
 /// The data key, made once and kept in the keyring. Never replaced while one exists.

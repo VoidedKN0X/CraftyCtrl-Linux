@@ -46,11 +46,45 @@ pub fn clear(b: &gtk::Box) {
     }
 }
 
+/// A short vibration through feedbackd, like Android's haptic feedback. Does nothing without feedbackd.
+pub fn haptic(event: &'static str) {
+    thread_local! {
+        static FEEDBACK: std::cell::RefCell<Option<gtk::gio::DBusProxy>> = const { std::cell::RefCell::new(None) };
+    }
+    let have = FEEDBACK.with(|f| f.borrow().clone());
+    let send = move |p: &gtk::gio::DBusProxy| {
+        let hints = glib::VariantDict::new(None).end();
+        p.call("TriggerFeedback", Some(&(crate::app_id(), event, hints, -1i32).to_variant()), gtk::gio::DBusCallFlags::NONE, 1000, gtk::gio::Cancellable::NONE, |_| {});
+    };
+    match have {
+        Some(p) => send(&p),
+        None => {
+            gtk::gio::DBusProxy::for_bus(
+                gtk::gio::BusType::Session,
+                gtk::gio::DBusProxyFlags::DO_NOT_LOAD_PROPERTIES | gtk::gio::DBusProxyFlags::DO_NOT_CONNECT_SIGNALS,
+                None,
+                "org.sigxcpu.Feedback",
+                "/org/sigxcpu/Feedback",
+                "org.sigxcpu.Feedback",
+                gtk::gio::Cancellable::NONE,
+                move |r| {
+                    if let Ok(p) = r {
+                        send(&p);
+                        FEEDBACK.with(|f| f.replace(Some(p)));
+                    }
+                },
+            );
+        }
+    }
+}
+
+/// A block of related rows (SettingsKit.Group): a small muted label above a 22 px card.
 pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup {
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
         g.set_title(&glib::markup_escape_text(t));
     }
+    g.add_css_class("ctrl-group");
     if let Some(f) = footer {
         let l = label(f, &["dim-label", "caption"]);
         l.set_margin_top(8);
@@ -61,9 +95,17 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     g
 }
 
+/// A row's icon in its small rounded tile (GroupRow: 36, corners 12, the raised tone).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 fn icon(row: &adw::ActionRow, name: Option<&str>, class: Option<&str>) {
     if let Some(n) = name {
-        let i = gtk::Image::from_icon_name(n);
+        let i = row_tile(n);
         if let Some(c) = class {
             i.add_css_class(c);
         }
@@ -121,10 +163,12 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
         r.set_subtitle_lines(0);
     }
     if let Some(n) = icon_name {
-        r.add_prefix(&gtk::Image::from_icon_name(n));
+        r.add_prefix(&row_tile(n));
     }
     r.connect_active_notify(move |r| {
         if r.widget_name() != "quiet" {
+            // A light tick when flipped, like the system switches (islandToggle).
+            haptic(if r.is_active() { "button-pressed" } else { "button-released" });
             on(r.is_active());
         }
     });
@@ -138,7 +182,7 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
     let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).build();
     r.set_title_lines(0);
     if let Some(n) = icon_name {
-        r.add_prefix(&gtk::Image::from_icon_name(n));
+        r.add_prefix(&row_tile(n));
     }
     let idx = selected.and_then(|s| options.iter().position(|(v, _)| *v == s)).unwrap_or(gtk::INVALID_LIST_POSITION as usize);
     r.set_selected(idx as u32);

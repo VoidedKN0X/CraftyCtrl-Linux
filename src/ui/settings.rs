@@ -87,13 +87,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         crate::theme::apply(&c);
         let _ = &w;
     }));
-    g.add(&switch_row(t("Colour from wallpaper"), Some(t("Use the system's accent colour instead of this app's own")), Some("preferences-color-symbolic"), p.system_accent, |on| {
-        let p = prefs::update(|x| x.system_accent = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
+    g.add(&switch_row(t("Colour from wallpaper"), Some(t("Use your wallpaper's colour as the accent instead of this app's own")), Some("preferences-color-symbolic"), p.wallpaper_colour, |on| {
+        let p = prefs::update(|x| x.wallpaper_colour = on);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     g.add(&switch_row(t("Reduce transparency"), Some(t("Solid panels instead of glass, nothing blurred")), Some("view-reveal-symbolic"), p.reduce_transparency, |on| {
         let p = prefs::update(|x| x.reduce_transparency = on);
-        crate::theme::set_options(p.system_accent, p.reduce_transparency);
+        crate::theme::set_options(p.wallpaper_colour, p.reduce_transparency);
     }));
     col.append(&g);
 

@@ -31,7 +31,6 @@
 "Uploading… {percent}%": "Uploaden… {percent}%",
 "Use 24-hour time, e.g. 03:00": "Gebruik de 24-uursnotatie, bijv. 03:00",
 "Use a plain name, without / or \\.": "Gebruik een gewone naam, zonder / of \\.",
-"Use the system's accent colour instead of this app's own": "Gebruik de accentkleur van het systeem in plaats van die van deze app",
 "Without this, the phone may suspend while the screen is off and checks pause, so alerts can arrive late. Uses more battery": "Zonder dit kan de telefoon in slaap gaan als het scherm uit is en pauzeren de controles, zodat meldingen te laat kunnen komen. Gebruikt meer batterij",
 "You'll confirm with your fingerprint or app PIN when one is set up.": "Je bevestigt met je vingerafdruk of app-pincode als die is ingesteld.",
 "ntfy server": "ntfy-server"

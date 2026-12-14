@@ -186,6 +186,8 @@ impl Busy {
     pub fn new(hb: &adw::HeaderBar, on_reload: impl Fn() + 'static) -> Self {
         let b = gtk::Button::from_icon_name("view-refresh-symbolic");
         b.set_tooltip_text(Some(t("Reload")));
+        b.add_css_class("icon-square");
+        b.set_valign(gtk::Align::Center);
         b.connect_clicked(move |_| on_reload());
         let s = adw::Spinner::new();
         let stack = gtk::Stack::new();
@@ -316,6 +318,8 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
 
     let (page, hb) = sub_page(t("Server settings"), Some("server.properties"), &content);
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
+    back.add_css_class("icon-square");
+    back.set_valign(gtk::Align::Center);
     back.set_visible(false);
     hb.pack_start(&back);
     let win = base.win.clone();
