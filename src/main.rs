@@ -3,6 +3,7 @@
 
 mod api;
 mod bg;
+mod ntfyctrl;
 mod data;
 mod i18n;
 mod rt;
@@ -47,6 +48,8 @@ fn main() -> glib::ExitCode {
         let off = gio::SimpleAction::new("alerts-off", None);
         off.connect_activate(|_, _| bg::turn_alerts_off());
         app.add_action(&off);
+        // NtfyCtrl wakes CraftyCtrl for a push or a due check (see ntfyctrl.rs).
+        ntfyctrl::install_action(app, bg::on_wake);
         bg::start(app);
     });
     // --background: started at login for server alerts, without a window.

@@ -62,18 +62,27 @@ pub fn start(app: &adw::Application) {
 /// with the settings.
 pub fn sync() {
     let want = wanted();
+    // Handed over to NtfyCtrl, only the monitor needs CraftyCtrl running ("Push only" doesn't).
+    let resident = want && !(crate::ntfyctrl::in_use() && prefs::load().push_only());
     APP.with(|a| {
         let Some(app) = a.borrow().clone() else { return };
         HOLD.with(|h| {
             let mut h = h.borrow_mut();
-            if want && h.is_none() {
+            if resident && h.is_none() {
                 *h = Some(app.hold());
-            } else if !want {
+            } else if !resident {
                 *h = None;
             }
         });
     });
-    prefs::set_autostart(want);
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl listens to the push topic (and starts CraftyCtrl at login for the monitor).
+        prefs::set_autostart(false);
+        crate::ntfyctrl::register(&registration(&prefs::load(), want));
+    } else {
+        crate::ntfyctrl::unregister();
+        prefs::set_autostart(want);
+    }
     if want {
         PAUSED.with(|p| p.set(false));
     }
@@ -96,11 +105,44 @@ pub fn turn_alerts_off() {
     sync();
 }
 
+/// What NtfyCtrl does for CraftyCtrl: the push topic, and with "Push only" the 15-minute check.
+fn registration(p: &prefs::Prefs, on: bool) -> crate::ntfyctrl::Registration {
+    let push = if p.push_enabled { push_address().and_then(|a| crate::ntfyctrl::split_endpoint(&a)) } else { None };
+    crate::ntfyctrl::Registration {
+        name: "CraftyCtrl",
+        enabled: on,
+        topics: push.into_iter().collect(),
+        check_every_min: if p.push_only() { 15 } else { 0 },
+        first_check_after_s: if p.push_only() { 20 } else { 0 },
+        push_min_gap_s: 0,
+        extra_checks: vec![],
+        // The monitor checks every few seconds to minutes: that stays in CraftyCtrl.
+        resident: !p.push_only(),
+        background_args: vec!["--background".into()],
+        categories: vec![],
+        settings_action: String::new(),
+    }
+}
+
+/// NtfyCtrl woke CraftyCtrl: a push on its topic (as from its own stream: check now, the event says
+/// where to look first) or the "Push only" 15-minute check.
+pub fn on_wake(trigger: crate::ntfyctrl::Trigger, work: crate::ntfyctrl::Work) {
+    let event = match trigger {
+        crate::ntfyctrl::Trigger::Push { message, .. } => parse_push(&message.chars().take(64 * 1024).collect::<String>()),
+        _ => None,
+    };
+    check_now_then(event, move || work.finish());
+}
+
 fn tick() {
     if !wanted() || PAUSED.with(|p| p.get()) {
         return;
     }
     let p = prefs::load();
+    if p.push_only() && crate::ntfyctrl::in_use() {
+        // NtfyCtrl runs the 15-minute check.
+        return;
+    }
     let last = LAST_CHECK.with(|c| c.get());
     let every = if p.push_only() { 15 * 60_000 } else { p.alert_interval_seconds.max(10) as i64 * 1000 };
     let confirm = CONFIRM_AT.with(|c| c.get());
@@ -115,7 +157,7 @@ fn tick() {
 fn send(key: &str, title: &str, body: Option<&str>, priority: gio::NotificationPriority, buttons: &[(&str, &str)]) {
     APP.with(|a| {
         if let Some(app) = a.borrow().as_ref() {
-            let n = gio::Notification::new(title);
+            let mut n = crate::ntfyctrl::Note::new(title);
             n.set_body(body);
             n.set_icon(&gio::ThemedIcon::new("com.vknxworks.CraftyCtrl"));
             n.set_priority(priority);
@@ -123,7 +165,7 @@ fn send(key: &str, title: &str, body: Option<&str>, priority: gio::NotificationP
             for (label, action) in buttons {
                 n.add_button(label, action);
             }
-            app.send_notification(Some(key), &n);
+            crate::ntfyctrl::send(app, Some(key), &n);
         }
     });
 }
@@ -131,7 +173,7 @@ fn send(key: &str, title: &str, body: Option<&str>, priority: gio::NotificationP
 fn withdraw(key: &str) {
     APP.with(|a| {
         if let Some(app) = a.borrow().as_ref() {
-            app.withdraw_notification(key);
+            crate::ntfyctrl::withdraw(app, key);
         }
     });
 }
@@ -279,10 +321,17 @@ async fn handle_event(api: &Api, event: &PushEvent) -> Option<Alert> {
 
 /// Checks now (the timer, a push, or the settings). [event] is what a push said happened.
 pub fn check_now(event: Option<PushEvent>) {
+    check_now_then(event, || {});
+}
+
+/// `check_now`, then `done` (also when there was nothing to check).
+fn check_now_then(event: Option<PushEvent>, done: impl FnOnce() + 'static) {
     if !wanted() {
+        done();
         return;
     }
     if CHECKING.with(|c| c.replace(true)) {
+        done();
         return;
     }
     LAST_CHECK.with(|c| c.set(now_ms()));
@@ -301,6 +350,8 @@ pub fn check_now(event: Option<PushEvent>) {
         })
         .await;
         CHECKING.with(|c| c.set(false));
+        // Done once the notifications below are handed on.
+        let _done = Finally(Some(Box::new(done)));
         let Some((result, pre)) = result else { return };
         if let Some(Alert::Server(id, title, text)) = pre {
             server_alert(&id, &title, &text);
@@ -338,6 +389,17 @@ pub fn check_now(event: Option<PushEvent>) {
             }
         }
     });
+}
+
+/// Runs its function when dropped (at every way out of a check).
+struct Finally(Option<Box<dyn FnOnce()>>);
+
+impl Drop for Finally {
+    fn drop(&mut self) {
+        if let Some(f) = self.0.take() {
+            f();
+        }
+    }
 }
 
 /// The monitor's quiet notification; only posted again when its text changes.
@@ -450,12 +512,22 @@ pub enum PushStatus {
 }
 
 pub fn push_status() -> PushStatus {
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl holds the stream: its state, in the same words.
+        let p = prefs::load();
+        let Some((server, topic)) = push_address().and_then(|a| crate::ntfyctrl::split_endpoint(&a)).filter(|_| p.push_enabled && wanted()) else { return PushStatus::Off };
+        return match crate::ntfyctrl::stream_state(&server, &topic).as_deref() {
+            Some("connected") => PushStatus::Connected,
+            Some("waiting") | Some("failed") => PushStatus::Failed("unreachable".into()),
+            _ => PushStatus::Connecting,
+        };
+    }
     PUSH_STATUS.with(|s| s.borrow().clone())
 }
 
 fn sync_push() {
     let p = prefs::load();
-    let want = if p.push_enabled && wanted() { push_address() } else { None };
+    let want = if p.push_enabled && wanted() && !crate::ntfyctrl::in_use() { push_address() } else { None };
     let current = PUSH_TASK.with(|t0| t0.borrow().as_ref().map(|(a, _)| a.clone()));
     if want == current {
         return;
