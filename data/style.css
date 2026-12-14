@@ -146,7 +146,9 @@ progressbar.horizontal.ctrl-progress > trough, progressbar.horizontal.ctrl-progr
 
 /* Sub screen top bars (CtrlTopBar): a 44 square back button with a thin edge, the title on the left in
    bold (titleLarge, 20), a small muted line under it. */
-headerbar.ctrl-backbar { padding: 12px 12px 8px 16px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
+/* With the header bar's own 6 a side: the back square and the last action 16 from the edges (the back bar's
+   16 on both sides). */
+headerbar.ctrl-backbar { padding: 12px 10px 8px 10px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .back-button { margin-right: 14px; }
 .back-title { font-size: 20px; font-weight: 700; letter-spacing: -0.2px; }
 .back-sub { font-size: 12px; color: var(--ctrl-muted); }
