@@ -380,6 +380,7 @@
 "Keep checking while the screen is off": "Auch bei ausgeschaltetem Bildschirm prüfen",
 "Keep editing": "Weiter bearbeiten",
 "Keep this the same as the port in Crafty's server config.": "Halte das gleich wie den Port in der Serverkonfiguration von Crafty.",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Lässt CraftyCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung",
 "Kick": "Kicken",
 "Kick players who aren't whitelisted when the whitelist is reloaded.": "Spieler kicken, die nicht auf der Whitelist stehen, wenn sie neu geladen wird.",
 "Kick {name}?": "{name} kicken?",
@@ -493,6 +494,7 @@
 "Now": "Jetzt",
 "OK": "OK",
 "Off · {file}": "Aus · {file}",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Aus: CraftyCtrl endet beim Schließen und startet nicht bei der Anmeldung, Serverwarnungen kommen also nur, solange es geöffnet ist.",
 "Offline · showing last data": "Offline · letzte Daten werden angezeigt",
 "Older backups are deleted beyond this. 0 keeps them all.": "Ältere Backups darüber hinaus werden gelöscht. 0 behält alle.",
 "Older log": "Älteres Log",
@@ -620,6 +622,7 @@
 "Retry": "Wiederholen",
 "Role name": "Rollenname",
 "Roles": "Rollen",
+"Run in the background": "Im Hintergrund ausführen",
 "Run now": "Jetzt ausführen",
 "Run once, then delete": "Einmal ausführen, dann löschen",
 "Run {task} now?": "{task} jetzt ausführen?",
@@ -960,9 +963,5 @@
 "{server} was killed": "{server} wurde getötet",
 "{shown} of {total} lines": "{shown} von {total} Zeilen",
 "{size} free": "{size} frei",
-"{used} of {total}": "{used} von {total}",
-"Run in the background": "Im Hintergrund ausführen",
-"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Lässt CraftyCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung",
-"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Aus: CraftyCtrl endet beim Schließen und startet nicht bei der Anmeldung, Serverwarnungen kommen also nur, solange es geöffnet ist.",
-"Watching {servers} · {running} · {players}": "Überwacht {servers} · {running} · {players}"
+"{used} of {total}": "{used} von {total}"
 }

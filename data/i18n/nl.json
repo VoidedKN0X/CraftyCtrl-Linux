@@ -380,6 +380,7 @@
 "Keep checking while the screen is off": "Blijven controleren terwijl het scherm uit is",
 "Keep editing": "Verder bewerken",
 "Keep this the same as the port in Crafty's server config.": "Hou dit gelijk aan de poort in de serverconfiguratie van Crafty.",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Houdt CraftyCtrl actief nadat je het sluit en start het wanneer je inlogt",
 "Kick": "Kicken",
 "Kick players who aren't whitelisted when the whitelist is reloaded.": "Kick spelers die niet op de whitelist staan wanneer de whitelist opnieuw wordt geladen.",
 "Kick {name}?": "{name} kicken?",
@@ -493,6 +494,7 @@
 "Now": "Nu",
 "OK": "OK",
 "Off · {file}": "Uit · {file}",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Uit: CraftyCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus servermeldingen komen alleen terwijl het open is.",
 "Offline · showing last data": "Offline · laatste gegevens",
 "Older backups are deleted beyond this. 0 keeps them all.": "Oudere back-ups boven dit aantal worden verwijderd. 0 bewaart ze allemaal.",
 "Older log": "Oudere log",
@@ -620,6 +622,7 @@
 "Retry": "Opnieuw proberen",
 "Role name": "Naam van de rol",
 "Roles": "Rollen",
+"Run in the background": "Op de achtergrond draaien",
 "Run now": "Nu uitvoeren",
 "Run once, then delete": "Eén keer uitvoeren, daarna verwijderen",
 "Run {task} now?": "{task} nu uitvoeren?",
@@ -960,9 +963,5 @@
 "{server} was killed": "{server} is afgebroken",
 "{shown} of {total} lines": "{shown} van {total} regels",
 "{size} free": "{size} vrij",
-"{used} of {total}": "{used} van {total}",
-"Run in the background": "Op de achtergrond draaien",
-"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Houdt CraftyCtrl actief nadat je het sluit en start het wanneer je inlogt",
-"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Uit: CraftyCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus servermeldingen komen alleen terwijl het open is.",
-"Watching {servers} · {running} · {players}": "Bewaakt {servers} · {running} · {players}"
+"{used} of {total}": "{used} van {total}"
 }

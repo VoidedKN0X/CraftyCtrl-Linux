@@ -30,6 +30,11 @@ impl Live {
         self.on_event.replace(Some(Rc::new(f)));
     }
 
+    /// Drops the handler (the screen closed: it holds the screen).
+    pub fn clear_handler(&self) {
+        self.on_event.replace(None);
+    }
+
     pub fn is_open(&self) -> bool {
         self.sock.borrow().is_some()
     }

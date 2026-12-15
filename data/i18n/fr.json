@@ -380,6 +380,7 @@
 "Keep checking while the screen is off": "Continuer à vérifier écran éteint",
 "Keep editing": "Continuer à modifier",
 "Keep this the same as the port in Crafty's server config.": "Gardez la même valeur que le port dans la configuration du serveur de Crafty.",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Garde CraftyCtrl actif après sa fermeture et le lance à la connexion",
 "Kick": "Expulser",
 "Kick players who aren't whitelisted when the whitelist is reloaded.": "Expulser les joueurs absents de la whitelist quand elle est rechargée.",
 "Kick {name}?": "Expulser {name} ?",
@@ -493,6 +494,7 @@
 "Now": "Maintenant",
 "OK": "OK",
 "Off · {file}": "Désactivé · {file}",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Désactivé : CraftyCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; les alertes serveur n'arrivent donc que lorsqu'il est ouvert.",
 "Offline · showing last data": "Hors ligne · dernières données affichées",
 "Older backups are deleted beyond this. 0 keeps them all.": "Les sauvegardes plus anciennes au-delà sont supprimées. 0 les garde toutes.",
 "Older log": "Ancien journal",
@@ -620,6 +622,7 @@
 "Retry": "Réessayer",
 "Role name": "Nom du rôle",
 "Roles": "Rôles",
+"Run in the background": "Exécuter en arrière-plan",
 "Run now": "Exécuter maintenant",
 "Run once, then delete": "Exécuter une fois, puis supprimer",
 "Run {task} now?": "Exécuter {task} maintenant ?",
@@ -960,9 +963,5 @@
 "{server} was killed": "{server} a été tué",
 "{shown} of {total} lines": "{shown} lignes sur {total}",
 "{size} free": "{size} libres",
-"{used} of {total}": "{used} sur {total}",
-"Run in the background": "Exécuter en arrière-plan",
-"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Garde CraftyCtrl actif après sa fermeture et le lance à la connexion",
-"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Désactivé : CraftyCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; les alertes serveur n'arrivent donc que lorsqu'il est ouvert.",
-"Watching {servers} · {running} · {players}": "Surveille {servers} · {running} · {players}"
+"{used} of {total}": "{used} sur {total}"
 }

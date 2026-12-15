@@ -438,6 +438,11 @@ impl Form {
             me.version.set_text(&r.widget_name());
             p2.popdown();
         });
+        // The old menu's buttons hold this screen: it goes (release.rs).
+        if let Some(old) = self.version_menu.popover() {
+            self.version_menu.set_popover(None::<&gtk::Popover>);
+            crate::ui::release::removed(&old);
+        }
         self.version_menu.set_popover(Some(&pop));
         self.validate();
     }

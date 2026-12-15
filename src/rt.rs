@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The bridge between GTK's main loop and the Tokio runtime the Matrix SDK needs.
-//!
-//! GTK widgets live on the main thread; the SDK's futures need a Tokio context
-//! (timers, sockets). Work goes to Tokio with [`run`], and the main loop awaits
-//! the result. Long-lived SDK streams are read on Tokio and forwarded to the
-//! main loop over a channel with [`forward`].
+//! The bridge between GTK's main loop and the Tokio runtime for the network (HTTP and Crafty's
+//! WebSocket). GTK widgets live on the main thread; work goes to Tokio with [`run`], and the main
+//! loop awaits the result.
 
 use std::future::Future;
 use std::sync::OnceLock;
@@ -16,7 +13,7 @@ static RT: OnceLock<Runtime> = OnceLock::new();
 pub fn rt() -> &'static Runtime {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(4)
+            .worker_threads(2)
             .thread_name("craftyctrl-rt")
             .enable_all()
             .build()

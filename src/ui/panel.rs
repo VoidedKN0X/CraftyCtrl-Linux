@@ -51,8 +51,10 @@ fn shell(title: &str) -> Shell {
 /// Reloads [load] after every unlock while [page] is still open.
 fn reload_on_unlock(win: &Window, page: &adw::NavigationPage, load: impl Fn() + 'static) {
     let weak = page.downgrade();
+    // The page keeps the reload; the window's list only a weak reference (release.rs).
+    let load = crate::ui::release::tie(page, std::rc::Rc::new(load));
     win.on_unlock(move || {
-        let Some(p) = weak.upgrade() else { return false };
+        let (Some(p), Some(load)) = (weak.upgrade(), load.upgrade()) else { return false };
         if p.parent().is_none() {
             return false;
         }

@@ -27,4 +27,13 @@ a 360 px phone. In builds with the `testhooks` feature, `CRAFTYCTRL_TEST_FRAMES=
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <CraftyCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
 
-`CTRL_FONT_SCALE=1.25` (testhooks) scales every text like the phone's text size setting, to check layouts.
+
+### Long runs and large text
+
+In builds with the `testhooks` feature: `CRAFTYCTRL_TEST_SOAK=<seconds>` goes back to the first screen and on to
+the next tab or screen every that many seconds, round and round (`CRAFTYCTRL_TEST_SOAK_ONLY=a,b`: only those
+steps), to watch memory, threads and file descriptors over a long run (`src/ui/soak.rs`, shared by the Ctrl
+apps). `CRAFTYCTRL_TEST_FONT=1.25` (or `CTRL_FONT_SCALE=1.25`) makes every text as large as the phone's text size
+setting at 125 %; with either, `TEST overflow` lines name anything that sticks out of the window.
+Closed screens are freed by `src/ui/release.rs` (shared and identical in every Ctrl app);
+`CTRL_TEST_RELEASE=1` prints whether each one really went.

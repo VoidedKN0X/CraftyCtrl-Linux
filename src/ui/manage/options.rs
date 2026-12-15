@@ -228,6 +228,8 @@ impl Options {
         {
             // A hand edit of the command wins; the memory fields follow whatever it now says.
             let (f2, u) = (form.clone(), update.clone());
+            // The buffer isn't a widget (release.rs doesn't drop its handlers): drop them with the view.
+            crate::ui::release::on_close(&form.command, { let b: gtk::glib::Object = form.command.buffer().upcast(); move || unsafe { gtk::glib::gobject_ffi::g_signal_handlers_destroy(b.as_ptr()) } });
             form.command.buffer().connect_changed(move |_| {
                 if f2.quiet.get() {
                     return;

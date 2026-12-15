@@ -622,6 +622,13 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
         });
         let p3 = pg.clone();
         page.connect_hidden(move |_| p3.live.stop());
+        // Closed: what the page's parts registered on its shared state held the page (release.rs).
+        let p4 = pg.clone();
+        crate::ui::release::on_close(&page, move || {
+            p4.live.stop();
+            p4.live.clear_handler();
+            p4.ctx.clear_listeners();
+        });
     }
     {
         let p2 = pg.clone();
@@ -944,30 +951,41 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
         }
     };
     render();
-    let render = Rc::new(render);
+    // The tab keeps its render; the listener and the countdown's tick hold it weakly (release.rs).
+    let render = crate::ui::release::tie(&sw, Rc::new(render) as Rc<dyn Fn()>);
+    // The countdown ticks once a second, only while one runs (no wake-ups otherwise).
+    let ticking = Rc::new(Cell::new(false));
+    let tick: Rc<dyn Fn()> = {
+        let (r, c2, ticking) = (render.clone(), pg.ctx.clone(), ticking.clone());
+        Rc::new(move || {
+            if ticking.replace(true) {
+                return;
+            }
+            let (r, c2, ticking) = (r.clone(), c2.clone(), ticking.clone());
+            glib::timeout_add_local(std::time::Duration::from_secs(1), move || {
+                let Some(r) = r.upgrade().filter(|_| countdown_for(&c2.id).is_some()) else {
+                    ticking.set(false);
+                    return glib::ControlFlow::Break;
+                };
+                r();
+                glib::ControlFlow::Continue
+            });
+        })
+    };
+    if countdown_for(&pg.ctx.id).is_some() {
+        tick();
+    }
     {
         let (r, alive) = (render.clone(), sw.downgrade());
         pg.ctx.listen(move |what| {
-            if alive.upgrade().is_none() {
-                return false;
-            }
+            let (Some(_), Some(r)) = (alive.upgrade(), r.upgrade()) else { return false };
             if matches!(what, "stats" | "info" | "pending" | "countdown") {
                 r();
             }
+            if what == "countdown" {
+                tick();
+            }
             true
-        });
-    }
-    // The countdown ticks.
-    {
-        let (r, c2, alive) = (render.clone(), pg.ctx.clone(), sw.downgrade());
-        glib::timeout_add_local(std::time::Duration::from_secs(1), move || {
-            if alive.upgrade().is_none() {
-                return glib::ControlFlow::Break;
-            }
-            if countdown_for(&c2.id).is_some() {
-                r();
-            }
-            glib::ControlFlow::Continue
         });
     }
     sw.upcast()

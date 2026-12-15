@@ -33,6 +33,7 @@ impl Window {
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("CraftyCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|w| {
             if crate::bg::wanted() {
                 // Server alerts keep running; the app locks.

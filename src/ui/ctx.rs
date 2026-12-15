@@ -93,6 +93,11 @@ impl Ctx {
         self.listeners.borrow_mut().push(Box::new(f));
     }
 
+    /// Forgets every listener (the screen closed: they hold its widgets).
+    pub fn clear_listeners(&self) {
+        self.listeners.borrow_mut().clear();
+    }
+
     pub fn changed(&self, what: &str) {
         let list = std::mem::take(&mut *self.listeners.borrow_mut());
         let kept: Vec<_> = list.into_iter().filter(|f| f(what)).collect();

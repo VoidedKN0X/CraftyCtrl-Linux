@@ -265,6 +265,7 @@ pub struct Ring {
     shown: Rc<Cell<f64>>,
     target: Rc<Cell<f64>>,
     from: Rc<Cell<(f64, i64)>>,
+    animating: Rc<Cell<bool>>,
     pub number: gtk::Label,
     pub unit: gtk::Label,
     /// The label inside the ring under the number (PulseRingHero), hidden when empty.
@@ -278,17 +279,38 @@ impl Ring {
     pub fn set(&self, fraction: f64, value: &str, unit: Option<&str>) {
         let f = fraction.clamp(0.0, 1.0);
         if (self.target.get() - f).abs() > 1e-6 {
-            self.from.set((self.shown.get(), glib::monotonic_time()));
             self.target.set(f);
-            let (area, shown, target, from) = (self.area.clone(), self.shown.clone(), self.target.clone(), self.from.clone());
-            self.area.add_tick_callback(move |_, _| {
-                let (start, t0) = from.get();
-                let p = ((glib::monotonic_time() - t0) as f64 / 900_000.0).min(1.0);
-                let eased = 1.0 - (1.0 - p).powi(3);
-                shown.set(start + (target.get() - start) * eased);
-                area.queue_draw();
-                if p >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
-            });
+            if (self.shown.get() - f).abs() < 0.004 || !self.area.is_mapped() {
+                // Too small to see, or off screen: no animation (and no frames) for it.
+                self.shown.set(f);
+                self.area.queue_draw();
+            } else {
+                self.from.set((self.shown.get(), glib::monotonic_time()));
+                // One animation at a time: a running one just heads for the new value.
+                if !self.animating.replace(true) {
+                    let (area, shown, target, from, animating) = (self.area.clone(), self.shown.clone(), self.target.clone(), self.from.clone(), self.animating.clone());
+                    let last = Cell::new(0i64);
+                    self.area.add_tick_callback(move |_, clock| {
+                        let (start, t0) = from.get();
+                        let p = ((glib::monotonic_time() - t0) as f64 / 900_000.0).min(1.0);
+                        // About 30 redraws a second are enough for a ring filling up (the glow makes each costly).
+                        let now = clock.frame_time();
+                        if p < 1.0 && now - last.get() < 30_000 {
+                            return glib::ControlFlow::Continue;
+                        }
+                        last.set(now);
+                        let eased = 1.0 - (1.0 - p).powi(3);
+                        shown.set(start + (target.get() - start) * eased);
+                        area.queue_draw();
+                        if p >= 1.0 {
+                            animating.set(false);
+                            glib::ControlFlow::Break
+                        } else {
+                            glib::ControlFlow::Continue
+                        }
+                    });
+                }
+            }
         }
         self.number.set_label(value);
         // The number shrinks to fit inside the ring when it is long.
@@ -394,7 +416,7 @@ pub fn ring(big: bool) -> Ring {
     label.set_visible(false);
     inner.append(&label);
     root.add_overlay(&inner);
-    Ring { root, area, shown, target: Rc::new(Cell::new(0.0)), from: Rc::new(Cell::new((0.0, 0))), number, unit, label }
+    Ring { root, area, shown, target: Rc::new(Cell::new(0.0)), from: Rc::new(Cell::new((0.0, 0))), animating: Rc::new(Cell::new(false)), number, unit, label }
 }
 
 /// CtrlHeroCard: no box, a label row (semibold, in the text colour) over the content.
@@ -683,16 +705,19 @@ pub fn empty_state(icon: &str, title: &str, body: &str, action: Option<(&str, Rc
 
 /// Runs [f] every [ms] while [widget] is on screen and the window is shown; stops when the widget is gone.
 pub fn poll_while_visible(widget: &impl IsA<gtk::Widget>, ms: impl Fn() -> u64 + 'static, f: impl Fn() + 'static) {
-    let f: Rc<dyn Fn()> = Rc::new(f);
-    let ms: Rc<dyn Fn() -> u64> = Rc::new(ms);
-    fn schedule(weak: glib::WeakRef<gtk::Widget>, ms: Rc<dyn Fn() -> u64>, f: Rc<dyn Fn()>) {
-        let wait = ms();
+    // The widget keeps [f] (it often holds the widget's screen); the timer only weakly, so a closed
+    // screen goes and its timer stops (release.rs).
+    let f = crate::ui::release::tie(widget, Rc::new(f) as Rc<dyn Fn()>);
+    let ms = crate::ui::release::tie(widget, Rc::new(ms) as Rc<dyn Fn() -> u64>);
+    fn schedule(weak: glib::WeakRef<gtk::Widget>, ms: std::rc::Weak<dyn Fn() -> u64>, f: std::rc::Weak<dyn Fn()>) {
+        let Some(wait) = ms.upgrade().map(|ms| ms()) else { return };
         glib::timeout_add_local_once(std::time::Duration::from_millis(wait), move || {
-            let Some(w) = weak.upgrade() else { return };
+            let (Some(w), Some(run)) = (weak.upgrade(), f.upgrade()) else { return };
             let shown = w.is_mapped() && w.root().map(|r| r.is_visible()).unwrap_or(false) && !crate::data::lock::is_locked();
             if shown {
-                f();
+                run();
             }
+            drop((w, run));
             schedule(weak, ms, f);
         });
     }

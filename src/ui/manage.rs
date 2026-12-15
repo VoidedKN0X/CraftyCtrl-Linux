@@ -611,6 +611,8 @@ impl Props {
             K::Text if def.key == "motd" || def.key == "generator-settings" => {
                 let (fr, tv) = text_area(&value, false, 2);
                 let s = set.clone();
+                // The buffer isn't a widget (release.rs doesn't drop its handlers): drop them with the view.
+                crate::ui::release::on_close(&tv, { let b: gtk::glib::Object = tv.buffer().upcast(); move || unsafe { gtk::glib::gobject_ffi::g_signal_handlers_destroy(b.as_ptr()) } });
                 tv.buffer().connect_changed(move |buf| s(buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string()));
                 b.append(&fr);
             }
