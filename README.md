@@ -1,5 +1,7 @@
 # CraftyCtrl for Linux phones
 
+[![Tests](https://github.com/VoidedKN0X/CraftyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/CraftyCtrl-Linux/actions/workflows/ci.yml)
+
 A native GTK4/libadwaita version of [CraftyCtrl](https://github.com/VoidedKN0X/CraftyCtrl), the app that
 manages your Minecraft servers on [Crafty Controller 4](https://craftycontrol.com), for Linux phones
 (postmarketOS/Alpine, Phosh). Written in Rust against Crafty's REST API v2 and its WebSocket, with the
@@ -98,6 +100,17 @@ background, the floating tab bar is a see-through pill over a blur of what scrol
 is a soft accent pill with its name, switches tick through feedbackd, sub screens have a square back button,
 and the players or CPU sit in a glowing ring. System fonts only, with the system monospace font for the
 console and files.
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum CraftyCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify CraftyCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/CraftyCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## License
 
