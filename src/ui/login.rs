@@ -215,7 +215,7 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
         let (p, _) = sub_page(t("Add a panel"), None, &sw);
         p
     } else {
-        adw::NavigationPage::builder().title("CraftyCtrl").tag("login").child(&sw).build()
+        adw::NavigationPage::builder().title("CraftyCtrl").child(&sw).build()
     }
 }
 

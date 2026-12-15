@@ -6,7 +6,7 @@
 .card, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
 list.boxed-list > row { border-color: var(--ctrl-divider); }
 preferencesgroup list.boxed-list { border-radius: 22px; }
-button:not(.circular):not(.flat):not(.pill):not(.chip):not(.ctrl-tab):not(.pin-key):not(.suggestion) { border-radius: 16px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip):not(.ctrl-tab):not(.pin-key):not(.suggestion):not(.avatar):not(.fab):not(.icon-square) { border-radius: 16px; }
 entry, .entry { border-radius: 16px; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
 .accent-text { color: var(--accent-color); }
