@@ -73,6 +73,16 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     col.append(&g);
 
+    // ---- Run in the background (the window closed: alerts, push, NtfyCtrl's wake-ups)
+    let g = group(None, Some(t("Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.")));
+    let w = win.clone();
+    g.add(&switch_row(t("Run in the background"), Some(t("Keeps CraftyCtrl running after you close it, and starts it when you log in")), Some("preferences-system-time-symbolic"), p.run_in_background, move |on| {
+        prefs::update(|x| x.run_in_background = on);
+        crate::bg::sync();
+        reopen(&w);
+    }));
+    col.append(&g);
+
     // ---- Push from Crafty
     col.append(&push_group(win, &p));
 

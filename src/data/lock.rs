@@ -49,20 +49,18 @@ fn attrs(kind: &str) -> HashMap<&'static str, String> {
 }
 
 async fn kr_get(kind: &str) -> Option<Vec<u8>> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
+    let kr = crate::data::session::keyring().await?;
     let items = kr.search_items(&attrs(kind)).await.ok()?;
     Some(items.first()?.secret().await.ok()?.to_vec())
 }
 
 async fn kr_put(kind: &str, label: &str, value: Vec<u8>) -> bool {
-    let Ok(kr) = oo7::Keyring::new().await else { return false };
-    kr.unlock().await.ok();
+    let Some(kr) = crate::data::session::keyring().await else { return false };
     kr.create_item(label, &attrs(kind), value, true).await.is_ok()
 }
 
 async fn kr_delete(kind: &str) {
-    if let Ok(kr) = oo7::Keyring::new().await {
+    if let Some(kr) = crate::data::session::keyring().await {
         let _ = kr.delete(&attrs(kind)).await;
     }
 }
@@ -238,7 +236,7 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     let fails = st.failed;
     save_state(&st);
     let t0 = std::time::Instant::now();
-    let dbg = std::env::var_os("CRAFTYCTRL_DEBUG").is_some();
+    let dbg = crate::test_env_os("CRAFTYCTRL_DEBUG").is_some();
     let Some(file) = kr_get("vault").await.and_then(|b| serde_json::from_slice::<VaultFile>(&b).ok()) else { return PinResult::Wrong };
     if dbg {
         eprintln!("vault read in {:?}", t0.elapsed());

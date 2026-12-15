@@ -373,7 +373,7 @@ impl Api {
         }
         if let Ok(lines) = self.logs(id).await {
             for line in lines.iter().rev() {
-                let lower = line.to_lowercase();
+                let lower = line.to_ascii_lowercase(); // same byte offsets as line
                 if let Some(p) = lower.find("version") {
                     let after = line[p + 7..].trim_start_matches(':').trim_start();
                     let after = after.strip_prefix('v').unwrap_or(after);

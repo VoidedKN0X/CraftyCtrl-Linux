@@ -33,5 +33,9 @@
 "Use a plain name, without / or \\.": "Gebruik een gewone naam, zonder / of \\.",
 "Without this, the phone may suspend while the screen is off and checks pause, so alerts can arrive late. Uses more battery": "Zonder dit kan de telefoon in slaap gaan als het scherm uit is en pauzeren de controles, zodat meldingen te laat kunnen komen. Gebruikt meer batterij",
 "You'll confirm with your fingerprint or app PIN when one is set up.": "Je bevestigt met je vingerafdruk of app-pincode als die is ingesteld.",
-"ntfy server": "ntfy-server"
+"ntfy server": "ntfy-server",
+"Run in the background": "Op de achtergrond draaien",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Houdt CraftyCtrl actief nadat je het sluit en start het wanneer je inlogt",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Uit: CraftyCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus servermeldingen komen alleen terwijl het open is.",
+"Watching {servers} · {running} · {players}": "Bewaakt {servers} · {running} · {players}"
 }

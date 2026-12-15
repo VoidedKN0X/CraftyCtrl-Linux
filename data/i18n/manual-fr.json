@@ -33,5 +33,9 @@
 "Use a plain name, without / or \\.": "Utilisez un nom simple, sans / ni \\.",
 "Without this, the phone may suspend while the screen is off and checks pause, so alerts can arrive late. Uses more battery": "Sans cela, le téléphone peut se mettre en veille écran éteint et les vérifications s'interrompent, si bien que les alertes peuvent arriver en retard. Consomme plus de batterie",
 "You'll confirm with your fingerprint or app PIN when one is set up.": "Vous confirmerez avec votre empreinte ou le code PIN de l'app s'ils sont configurés.",
-"ntfy server": "Serveur ntfy"
+"ntfy server": "Serveur ntfy",
+"Run in the background": "Exécuter en arrière-plan",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Garde CraftyCtrl actif après sa fermeture et le lance à la connexion",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Désactivé : CraftyCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; les alertes serveur n'arrivent donc que lorsqu'il est ouvert.",
+"Watching {servers} · {running} · {players}": "Surveille {servers} · {running} · {players}"
 }

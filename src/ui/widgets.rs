@@ -329,7 +329,7 @@ pub fn copy(text: &str) {
 
 /// For checking flows on a device: CRAFTYCTRL_AUTO=ok answers the next dialog with "ok" after 3 seconds.
 pub fn auto_respond(d: &adw::AlertDialog) {
-    if std::env::var("CRAFTYCTRL_AUTO").as_deref() != Ok("ok") {
+    if crate::test_env("CRAFTYCTRL_AUTO").as_deref() != Ok("ok") {
         return;
     }
     unsafe { std::env::remove_var("CRAFTYCTRL_AUTO") };

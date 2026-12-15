@@ -960,5 +960,9 @@
 "{server} was killed": "{server} a été tué",
 "{shown} of {total} lines": "{shown} lignes sur {total}",
 "{size} free": "{size} libres",
-"{used} of {total}": "{used} sur {total}"
+"{used} of {total}": "{used} sur {total}",
+"Run in the background": "Exécuter en arrière-plan",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Garde CraftyCtrl actif après sa fermeture et le lance à la connexion",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Désactivé : CraftyCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; les alertes serveur n'arrivent donc que lorsqu'il est ouvert.",
+"Watching {servers} · {running} · {players}": "Surveille {servers} · {running} · {players}"
 }

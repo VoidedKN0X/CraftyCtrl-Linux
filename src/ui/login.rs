@@ -184,7 +184,7 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     }
     update();
     // For checking flows on a device: CRAFTYCTRL_LOGIN="<address> <api key>" fills the form and connects.
-    if let Ok(v) = std::env::var("CRAFTYCTRL_LOGIN") {
+    if let Ok(v) = crate::test_env("CRAFTYCTRL_LOGIN") {
         unsafe { std::env::remove_var("CRAFTYCTRL_LOGIN") };
         if let Some((u, k)) = v.split_once(' ') {
             form.url.set_text(u);
@@ -340,7 +340,7 @@ fn cert_dialog(win: &Window, form: &Rc<Form>, eb: &gtk::Box, base: &str, info: c
 
 /// For checking flows on a device: CRAFTYCTRL_AUTO=<response> answers the next such dialog.
 fn auto_respond_named(d: &adw::AlertDialog, response: &'static str) {
-    if std::env::var("CRAFTYCTRL_AUTO").as_deref() != Ok(response) {
+    if crate::test_env("CRAFTYCTRL_AUTO").as_deref() != Ok(response) {
         return;
     }
     unsafe { std::env::remove_var("CRAFTYCTRL_AUTO") };

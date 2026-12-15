@@ -116,10 +116,17 @@ fn attrs(kind: &str, panel: &str) -> HashMap<&'static str, String> {
     HashMap::from([("application", crate::app_id().to_string()), ("kind", kind.to_string()), ("panel", panel.to_string())])
 }
 
-async fn keyring() -> Option<oo7::Keyring> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
-    Some(kr)
+/// The keyring, unlocked; None when it can't be opened within 15 s (no Secret Service, an unlock
+/// prompt nobody answers), so nothing waits on it for ever.
+pub(crate) async fn keyring() -> Option<oo7::Keyring> {
+    tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        let kr = oo7::Keyring::new().await.ok()?;
+        kr.unlock().await.ok();
+        Some(kr)
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 async fn get_secret(kind: &str, panel: &str) -> Option<String> {

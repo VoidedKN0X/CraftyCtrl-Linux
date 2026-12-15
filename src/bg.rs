@@ -37,6 +37,8 @@ thread_local! {
     static PUSH_STATUS: RefCell<PushStatus> = const { RefCell::new(PushStatus::Off) };
     static INHIBIT: RefCell<Option<gio::UnixFDList>> = const { RefCell::new(None) };
     static PROGRESS: RefCell<HashMap<String, u64>> = RefCell::new(HashMap::new());
+    /// The 5-second tick of the alert checks; only while alerts are on (no wake-ups otherwise).
+    static TICKER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
 }
 
 fn now_ms() -> i64 {
@@ -52,18 +54,32 @@ pub fn wanted() -> bool {
 pub fn start(app: &adw::Application) {
     APP.with(|a| a.replace(Some(app.clone())));
     sync();
-    glib::timeout_add_seconds_local(5, || {
-        tick();
-        glib::ControlFlow::Continue
-    });
+}
+
+/// The alert checks' tick runs only while alerts are on.
+fn sync_ticker(on: bool) {
+    let old = TICKER.with(|t| if on { None } else { t.borrow_mut().take() });
+    if let Some(id) = old {
+        id.remove();
+    }
+    if on && TICKER.with(|t| t.borrow().is_none()) {
+        let id = glib::timeout_add_seconds_local(5, || {
+            tick();
+            glib::ControlFlow::Continue
+        });
+        TICKER.with(|t| t.replace(Some(id)));
+    }
 }
 
 /// Keeps the app running with the window closed while alerts are on, and push and the monitor in step
 /// with the settings.
 pub fn sync() {
     let want = wanted();
+    // "Run in the background" off: alerts only while the window is open; nothing keeps CraftyCtrl
+    // running or starts it.
+    let background = prefs::load().run_in_background;
     // Handed over to NtfyCtrl, only the monitor needs CraftyCtrl running ("Push only" doesn't).
-    let resident = want && !(crate::ntfyctrl::in_use() && prefs::load().push_only());
+    let resident = want && background && !(crate::ntfyctrl::in_use() && prefs::load().push_only());
     APP.with(|a| {
         let Some(app) = a.borrow().clone() else { return };
         HOLD.with(|h| {
@@ -75,7 +91,10 @@ pub fn sync() {
             }
         });
     });
-    if crate::ntfyctrl::in_use() {
+    if !background {
+        crate::ntfyctrl::unregister();
+        prefs::set_autostart(false);
+    } else if crate::ntfyctrl::in_use() {
         // NtfyCtrl listens to the push topic (and starts CraftyCtrl at login for the monitor).
         prefs::set_autostart(false);
         crate::ntfyctrl::register(&registration(&prefs::load(), want));
@@ -86,6 +105,7 @@ pub fn sync() {
     if want {
         PAUSED.with(|p| p.set(false));
     }
+    sync_ticker(want);
     sync_push();
     sync_inhibit();
     let p = prefs::load();
@@ -156,7 +176,8 @@ fn tick() {
 
 fn send(key: &str, title: &str, body: Option<&str>, priority: gio::NotificationPriority, buttons: &[(&str, &str)]) {
     APP.with(|a| {
-        if let Some(app) = a.borrow().as_ref() {
+        let app_now = a.borrow().clone();
+        if let Some(app) = app_now.as_ref() {
             let mut n = crate::ntfyctrl::Note::new(title);
             n.set_body(body);
             n.set_icon(&gio::ThemedIcon::new("com.vknxworks.CraftyCtrl"));
@@ -172,7 +193,8 @@ fn send(key: &str, title: &str, body: Option<&str>, priority: gio::NotificationP
 
 fn withdraw(key: &str) {
     APP.with(|a| {
-        if let Some(app) = a.borrow().as_ref() {
+        let app_now = a.borrow().clone();
+        if let Some(app) = app_now.as_ref() {
             crate::ntfyctrl::withdraw(app, key);
         }
     });
@@ -207,7 +229,7 @@ enum Alert {
 async fn check(api: Api, player_servers: Vec<String>) -> Result<(Summary, Vec<Alert>), CraftyError> {
     let servers = api.servers().await?;
     let futs: Vec<_> = servers.iter().map(|s| api.stats(&s.id)).collect();
-    let results: Vec<Option<ServerStats>> = futures_util::future::join_all(futs).await.into_iter().map(|r| r.ok()).collect();
+    let results: Vec<Option<ServerStats>> = crate::rt::join_limited(futs).await.into_iter().map(|r| r.ok()).collect();
     let key = snapshots::data_key().await;
     let stored = snapshots::load(key.as_ref());
     let mut changed = vec![];

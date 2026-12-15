@@ -151,14 +151,14 @@ impl Window {
         }
         self.0.nav.replace(&[crate::ui::home::page(self)]);
         // For checking screens on a device: CRAFTYCTRL_PAGE=you|settings|server:<id>|…
-        if let Ok(p) = std::env::var("CRAFTYCTRL_PAGE") {
+        if let Ok(p) = crate::test_env("CRAFTYCTRL_PAGE") {
             unsafe { std::env::remove_var("CRAFTYCTRL_PAGE") };
             let w = self.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::you::open_named(&w, &p));
         }
         // For checking layouts on a device: CRAFTYCTRL_WIDTHS=1 prints the widgets that ask for more
         // than a 360 px phone has.
-        if std::env::var("CRAFTYCTRL_WIDTHS").is_ok() {
+        if crate::test_env("CRAFTYCTRL_WIDTHS").is_ok() {
             let win = self.0.win.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(5000), move || {
                 fn walk(w: &gtk::Widget, depth: usize) {

@@ -960,5 +960,9 @@
 "{server} was killed": "{server} is afgebroken",
 "{shown} of {total} lines": "{shown} van {total} regels",
 "{size} free": "{size} vrij",
-"{used} of {total}": "{used} van {total}"
+"{used} of {total}": "{used} van {total}",
+"Run in the background": "Op de achtergrond draaien",
+"Keeps CraftyCtrl running after you close it, and starts it when you log in": "Houdt CraftyCtrl actief nadat je het sluit en start het wanneer je inlogt",
+"Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Uit: CraftyCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus servermeldingen komen alleen terwijl het open is.",
+"Watching {servers} · {running} · {players}": "Bewaakt {servers} · {running} · {players}"
 }

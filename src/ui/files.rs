@@ -1157,7 +1157,7 @@ impl Editor {
                         me.buffer.set_modified(false);
                         me.loaded.set(true);
                         // For checking flows on a device: CRAFTYCTRL_TYPE=<text> adds a line and saves.
-                        if let Ok(extra) = std::env::var("CRAFTYCTRL_TYPE") {
+                        if let Ok(extra) = crate::test_env("CRAFTYCTRL_TYPE") {
                             unsafe { std::env::remove_var("CRAFTYCTRL_TYPE") };
                             me.buffer.insert(&mut me.buffer.end_iter(), &format!("{extra}\n"));
                             let m2 = me.clone();

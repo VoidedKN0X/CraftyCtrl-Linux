@@ -17,7 +17,7 @@ pub fn rt() -> &'static Runtime {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
-            .thread_name("chatctrl-rt")
+            .thread_name("craftyctrl-rt")
             .enable_all()
             .build()
             .expect("could not start the Tokio runtime")
@@ -56,4 +56,11 @@ impl Drop for TaskGuard {
             h.abort();
         }
     }
+}
+
+/// Like join_all, but at most 8 requests at a time (in order): a panel with hundreds of servers
+/// must not open hundreds of connections at once (that ran out of file descriptors).
+pub async fn join_limited<F: std::future::Future>(futs: Vec<F>) -> Vec<F::Output> {
+    use futures_util::stream::StreamExt;
+    futures_util::stream::iter(futs).buffered(8).collect().await
 }

@@ -548,7 +548,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
         });
         bar.title.add_controller(click);
         // For checking on a device: CRAFTYCTRL_EGG=1 plays the creeper once the page is open.
-        if std::env::var("CRAFTYCTRL_EGG").is_ok() {
+        if crate::test_env("CRAFTYCTRL_EGG").is_ok() {
             unsafe { std::env::remove_var("CRAFTYCTRL_EGG") };
             let e2 = egg.clone();
             glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || fire_egg(&e2));
@@ -607,7 +607,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
             p2.ctx.changed("live");
         });
     }
-    if let Ok(tab) = std::env::var("CRAFTYCTRL_SERVER_TAB") {
+    if let Ok(tab) = crate::test_env("CRAFTYCTRL_SERVER_TAB") {
         stack.set_visible_child_name(&tab);
     }
     let tv = adw::ToolbarView::new();
@@ -1462,7 +1462,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
         });
     }
     // For checking flows on a device: CRAFTYCTRL_TYPE=<command> sends it once the console shows.
-    if let Ok(cmd) = std::env::var("CRAFTYCTRL_TYPE") {
+    if let Ok(cmd) = crate::test_env("CRAFTYCTRL_TYPE") {
         unsafe { std::env::remove_var("CRAFTYCTRL_TYPE") };
         let (p2, e2) = (pg.clone(), entry.clone());
         glib::timeout_add_local_once(std::time::Duration::from_secs(4), move || {

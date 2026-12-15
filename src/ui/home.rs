@@ -48,9 +48,13 @@ fn now_ms() -> i64 {
 
 impl State {
     fn rerender(&self) {
-        for r in self.render.borrow().iter() {
+        // Taken out while they run: a render may add another one without a panic.
+        let list = self.render.take();
+        for r in list.iter() {
             r();
         }
+        let added = self.render.replace(list);
+        self.render.borrow_mut().extend(added);
     }
 
     fn running(&self) -> usize {
@@ -76,7 +80,7 @@ impl State {
             let servers = rt::run(async move {
                 let list = api3.servers().await?;
                 let futs: Vec<_> = list.iter().map(|s| api3.stats(&s.id)).collect();
-                let stats = futures_util::future::join_all(futs).await;
+                let stats = crate::rt::join_limited(futs).await;
                 Ok::<_, crate::api::CraftyError>(list.into_iter().zip(stats.into_iter().map(|r| r.ok())).collect::<Vec<_>>())
             });
             let (host, servers) = futures_util::join!(host, servers);
@@ -107,7 +111,7 @@ impl State {
                         let api4 = api.clone();
                         let found = rt::run(async move {
                             let futs: Vec<_> = missing.iter().map(|s| api4.version_fallback(&s.id, s.executable.as_deref())).collect();
-                            let v = futures_util::future::join_all(futs).await;
+                            let v = crate::rt::join_limited(futs).await;
                             missing.into_iter().map(|s| s.id).zip(v).collect::<Vec<_>>()
                         })
                         .await;
@@ -309,11 +313,12 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         let fab = fab.clone();
         stack.connect_visible_child_name_notify(move |s| fab.set_visible(s.visible_child_name().as_deref() == Some("servers")));
     }
-    if let Ok(tab) = std::env::var("CRAFTYCTRL_TAB") {
+    if let Ok(tab) = crate::test_env("CRAFTYCTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }
     // CRAFTYCTRL_TEST_FRAMES=12 (testhooks builds): after 12 s, scrolls the open tab's list for 4 s and prints
     // the frame times.
+    #[cfg(feature = "testhooks")]
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "CRAFTYCTRL_TEST_FRAMES");
     let page = adw::NavigationPage::builder().title("CraftyCtrl").tag("home").child(&overlay).build();
@@ -664,7 +669,7 @@ fn broadcast_dialog(st: &Rc<State>) {
                     let (id, name) = (r.summary.id.clone(), r.summary.name.clone());
                     async move { (name, api.send_command(&id, &format!("say {msg}")).await.is_ok()) }
                 }).collect();
-                futures_util::future::join_all(futs).await.into_iter().filter(|(_, ok)| !ok).map(|(n, _)| n).collect::<Vec<_>>()
+                crate::rt::join_limited(futs).await.into_iter().filter(|(_, ok)| !ok).map(|(n, _)| n).collect::<Vec<_>>()
             })
             .await;
             win.toast(&if n == 0 {

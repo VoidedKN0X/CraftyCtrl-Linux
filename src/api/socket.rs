@@ -102,7 +102,9 @@ pub fn clean(html: &str) -> String {
 
 fn split_lines(raw: &str) -> Vec<String> {
     // Lines end in <br /> (any spelling) or newlines.
-    let lower = raw.to_lowercase();
+    // ASCII only: the same byte offsets as raw (to_lowercase changes lengths, e.g. "İ", and slicing raw
+    // at its offsets would panic).
+    let lower = raw.to_ascii_lowercase();
     let mut parts = vec![];
     let mut last = 0;
     let mut i = 0;
@@ -246,4 +248,17 @@ pub fn connect(base: &str, server_id: Option<&str>, token: String) -> Option<(So
         }
     });
     Some((Socket { _task: TaskGuard::from_handle(handle) }, rx))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::split_lines;
+
+    #[test]
+    fn lines_with_letters_that_lowercase_longer() {
+        // "İ" lowercases to 3 bytes; offsets must still be raw's.
+        let l = split_lines("İstanbul joined<BR />Ünïcode ✓<br>\nlast");
+        assert_eq!(l, vec!["İstanbul joined", "Ünïcode ✓", "last"]);
+        assert!(split_lines("ẞİİİ<br").len() == 1);
+    }
 }

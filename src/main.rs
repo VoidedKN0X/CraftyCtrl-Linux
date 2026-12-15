@@ -22,8 +22,25 @@ pub fn app_id() -> &'static str {
 }
 
 pub fn test_mode() -> bool {
+    if !cfg!(any(test, feature = "testhooks")) {
+        return false;
+    }
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *T.get_or_init(|| std::env::var("CRAFTYCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+    *T.get_or_init(|| crate::test_env("CRAFTYCTRL_TEST").map(|v| !v.is_empty() && v != "0").unwrap_or(false))
+}
+
+
+/// Test runs only (the `testhooks` feature, and unit tests): an environment hook. Release builds
+/// never read these (and don't contain their names).
+#[allow(dead_code)]
+pub fn test_env(name: &str) -> Result<String, std::env::VarError> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var(name) } else { Err(std::env::VarError::NotPresent) }
+}
+
+/// [test_env] for `var_os`.
+#[allow(dead_code)]
+pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var_os(name) } else { None }
 }
 
 fn main() -> glib::ExitCode {
@@ -35,6 +52,11 @@ fn main() -> glib::ExitCode {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/CraftyCtrl/icons");
         }
         let p = data::prefs::load();
+        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        #[cfg(feature = "testhooks")]
+        if let (Some(s), Some(st)) = (crate::test_env("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
+            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
+        }
         theme::init("/com/vknxworks/CraftyCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();

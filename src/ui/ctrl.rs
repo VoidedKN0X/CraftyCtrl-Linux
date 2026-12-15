@@ -343,14 +343,14 @@ pub fn ring(big: bool) -> Ring {
     // The palette changed (light/dark, accent): draw again.
     let weak = area.downgrade();
     crate::theme::on_change(move || {
-        if let Some(a) = weak.upgrade() {
-            a.queue_draw();
-        }
+        let Some(a) = weak.upgrade() else { return false };
+        a.queue_draw();
+        true
     });
     let root = gtk::Overlay::new();
     // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
     // Compose's blur(14.dp) (glow.rs).
-    let glow = crate::ui::glow::Glow::new(&area, 14.0, move |cr, w, h| {
+    let glow = crate::ui::glow::Glow::new(&crate::ui::flat::Flat::new(&area), 14.0, move |cr, w, h| {
         let sweep = sg.get() * std::f64::consts::TAU;
         if sweep <= 0.0 {
             return;
@@ -561,9 +561,9 @@ pub fn line_chart(points: Vec<(i64, f64)>, max: Option<f64>, color: fn(&crate::t
     });
     let weak = a.downgrade();
     crate::theme::on_change(move || {
-        if let Some(a) = weak.upgrade() {
-            a.queue_draw();
-        }
+        let Some(a) = weak.upgrade() else { return false };
+        a.queue_draw();
+        true
     });
     a
 }
