@@ -26,3 +26,5 @@ a 360 px phone. In builds with the `testhooks` feature, `CRAFTYCTRL_TEST_FRAMES=
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <CraftyCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
+
+`CTRL_FONT_SCALE=1.25` (testhooks) scales every text like the phone's text size setting, to check layouts.
