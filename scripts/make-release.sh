@@ -8,7 +8,7 @@ sh scripts/build-phone.sh --release
 R=target/release-pkg/CraftyCtrl-Linux-$V-aarch64-alpine
 rm -rf "$R"; mkdir -p "$R"
 cp target/aarch64-unknown-linux-musl/release/craftyctrl "$R/"
-cp data/com.vknxworks.CraftyCtrl.desktop data/icons/com.vknxworks.CraftyCtrl.png LICENSE "$R/"
+cp data/com.vknxworks.CraftyCtrl.desktop data/com.vknxworks.CraftyCtrl.metainfo.xml data/icons/com.vknxworks.CraftyCtrl.png LICENSE "$R/"
 cat > "$R/install.sh" <<'INST'
 #!/bin/sh
 # Installs CraftyCtrl for the current user (no root). Run on the phone:  sh install.sh
