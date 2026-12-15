@@ -303,7 +303,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     fab.set_valign(gtk::Align::End);
     fab.set_margin_end(16);
     // Above the floating tab bar (CtrlBottomBarSpace + 12).
-    fab.set_margin_bottom(112);
+    fab.set_margin_bottom(96);
     {
         let w = win.clone();
         fab.connect_clicked(move |_| crate::ui::create::open(&w));
@@ -382,7 +382,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     col.set_margin_start(20);
     col.set_margin_end(20);
     col.set_margin_top(8);
-    col.set_margin_bottom(100);
+    col.set_margin_bottom(84);
     col.append(&top_bar(st, true));
     let host = st.win.panel().map(|p| p.host()).unwrap_or_default();
     let not_encrypted = crate::data::trust::is_http(&st.api.base_url);
@@ -520,7 +520,7 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     col.set_margin_start(20);
     col.set_margin_end(20);
     col.set_margin_top(8);
-    col.set_margin_bottom(100);
+    col.set_margin_bottom(84);
     col.append(&top_bar(st, false));
     let host = st.win.panel().map(|p| p.host()).unwrap_or_default();
     let hd = header(t("Host · live"), t("Host"), &host);

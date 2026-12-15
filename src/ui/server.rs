@@ -861,7 +861,7 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
     col.set_margin_start(16);
     col.set_margin_end(16);
     col.set_margin_top(12);
-    col.set_margin_bottom(100);
+    col.set_margin_bottom(92);
     let top = vbox(14);
     col.append(&top);
     // The manage list doesn't change: built once.
@@ -1212,7 +1212,7 @@ fn is_warn(l: &str) -> bool {
 
 fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     let col = vbox(8);
-    col.set_margin_bottom(84);
+    col.set_margin_bottom(76);
     // LIVE badge, Follow, levels, search.
     let top = hbox(6);
     top.set_margin_start(12);
@@ -1566,7 +1566,7 @@ fn backups_tab(pg: &Rc<Page>) -> gtk::Widget {
     col.set_margin_start(16);
     col.set_margin_end(16);
     col.set_margin_top(16);
-    col.set_margin_bottom(100);
+    col.set_margin_bottom(92);
     let body = vbox(12);
     col.append(&body);
     // The download line keeps its own widget (it follows "download" itself).
@@ -1877,7 +1877,7 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
     col.set_margin_start(16);
     col.set_margin_end(16);
     col.set_margin_top(16);
-    col.set_margin_bottom(100);
+    col.set_margin_bottom(92);
     let sw = scrolled(&col);
     let weak = Rc::downgrade(pg);
     let render = move || {
