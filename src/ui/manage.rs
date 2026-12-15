@@ -318,6 +318,7 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
 
     let (page, hb) = sub_page(t("Server settings"), Some("server.properties"), &content);
     let back = gtk::Button::from_icon_name("go-previous-symbolic");
+    back.set_tooltip_text(Some(t("Back")));
     back.add_css_class("icon-square");
     back.set_valign(gtk::Align::Center);
     back.set_visible(false);

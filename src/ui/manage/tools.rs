@@ -174,6 +174,7 @@ impl Addons {
                     r.add_css_class("dim-label");
                 }
                 let del = gtk::Button::from_icon_name("user-trash-symbolic");
+                del.set_tooltip_text(Some(t("Delete")));
                 del.add_css_class("flat");
                 del.set_valign(gtk::Align::Center);
                 del.set_tooltip_text(Some(&f("Remove {name}", &[("name", &a.name())])));

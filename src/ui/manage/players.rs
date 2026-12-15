@@ -237,6 +237,7 @@ impl Players {
                     let sub: Vec<String> = [e.detail.clone(), id].into_iter().flatten().collect();
                     let r = row_tinted(&e.label(), Some(&sub.join("\n")), icon, "accent-text");
                     let rm = gtk::Button::from_icon_name("list-remove-symbolic");
+                    rm.set_tooltip_text(Some(t("Remove")));
                     rm.add_css_class("flat");
                     rm.set_valign(gtk::Align::Center);
                     rm.set_tooltip_text(Some(&f("Remove {name}", &[("name", &e.label())])));
