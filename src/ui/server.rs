@@ -587,7 +587,6 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     // Frosted like the home screen's (ServerDetailScreen.kt): the tab under the bar is blurred.
-    stack.add_css_class("blur-source");
     let bar_blur = crate::ui::blurbar::BlurBar::new(&tabbar, &stack, 999.0, false);
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
