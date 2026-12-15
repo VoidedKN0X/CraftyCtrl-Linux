@@ -7,6 +7,14 @@ manages your Minecraft servers on [Crafty Controller 4](https://craftycontrol.co
 (postmarketOS/Alpine, Phosh). Written in Rust against Crafty's REST API v2 and its WebSocket, with the
 Android app's Ctrl Tonal look. No Android runtime, no emulation, no web view.
 
+## Screenshots
+
+<p>
+  <img src="data/screenshots/1-servers.png" width="200" alt="All servers with players, memory and storage">
+  <img src="data/screenshots/2-server.png" width="200" alt="A server: players, CPU, memory and controls">
+  <img src="data/screenshots/3-host.png" width="200" alt="The host: CPU, memory and storage">
+</p>
+
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:

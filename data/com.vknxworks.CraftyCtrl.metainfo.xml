@@ -41,6 +41,24 @@
     <control>keyboard</control>
     <control>pointing</control>
   </supports>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/VoidedKN0X/CraftyCtrl-Linux/main/data/screenshots/1-servers.png</image>
+      <caption>All servers with players, memory and storage</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/CraftyCtrl-Linux/main/data/screenshots/2-server.png</image>
+      <caption>A server: players, CPU, memory and controls</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/CraftyCtrl-Linux/main/data/screenshots/3-host.png</image>
+      <caption>The host: CPU, memory and storage</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/CraftyCtrl-Linux/main/data/screenshots/4-settings.png</image>
+      <caption>Server alerts and running in the background</caption>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="1.0.5" date="2026-12-15">
