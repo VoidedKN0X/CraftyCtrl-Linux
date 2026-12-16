@@ -203,16 +203,18 @@ pub struct Metric {
 impl Metric {
     pub fn set(&self, value: &str, unit: Option<&str>, fraction: Option<f64>, caption: Option<&str>) {
         self.value.set_label(value);
-        // The number keeps its room and the unit gives way first; a long one ("187.5 GB") is set a
-        // little smaller so two cards still fit side by side on a 360 px phone.
+        // A long number ("187.5 GB") is set a little smaller so two cards still fit side by side on
+        // a 360 px phone; a unit that doesn't fit next to it (" / 1.0 TB") goes on the next line.
         let n = value.chars().count();
         if n > 4 {
             self.value.add_css_class("long");
         } else {
             self.value.remove_css_class("long");
         }
-        self.value.set_width_chars(n.min(9) as i32);
-        self.unit.set_label(unit.unwrap_or(""));
+        // The space before " / 16.0 GB" is the row's own spacing, so a unit that moved to the
+        // next line starts at the edge.
+        self.unit.set_label(unit.unwrap_or("").trim_start());
+        self.unit.set_margin_start(if unit.is_some_and(|u| u.starts_with(' ')) { 5 } else { 0 });
         self.unit.set_visible(unit.is_some());
         match fraction {
             Some(f) => {
@@ -234,7 +236,9 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     let l = ctrl_label(label);
     l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     root.append(&l);
-    let row = hbox(0);
+    // The number and its unit side by side; the unit wraps under the number when the card is too
+    // narrow for both ("540.0 GB" over "/ 1.0 TB"), instead of being cut off.
+    let row = adw::WrapBox::builder().child_spacing(0).line_spacing(0).valign(gtk::Align::Start).build();
     let value = gtk::Label::new(None);
     value.add_css_class("metric-value");
     value.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -246,13 +250,19 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     row.append(&value);
     row.append(&unit);
     root.append(&row);
+    // The bar sits at the card's lower edge, so two cards side by side keep their bars level when
+    // only one of them needed the second line.
     let bar = progress(0.0, accent_bar);
+    bar.set_vexpand(true);
+    bar.set_valign(gtk::Align::End);
     root.append(&bar);
     let caption = gtk::Label::new(None);
     caption.add_css_class("data");
     caption.set_xalign(0.0);
     caption.set_wrap(true);
     root.append(&caption);
+    // Set by hand: the bar's wish for spare height stays inside the card and doesn't stretch the page.
+    root.set_vexpand(false);
     Metric { root, value, unit, bar, caption }
 }
 
