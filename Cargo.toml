@@ -1,6 +1,6 @@
 [package]
 name = "craftyctrl"
-version = "1.0.9"
+version = "1.0.10"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "CraftyCtrl for Linux phones: manage your Minecraft servers on Crafty Controller (GTK4/libadwaita)"
