@@ -295,24 +295,6 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
-    // "New server", on the Servers tab.
-    let fab = gtk::Button::new();
-    fab.set_child(Some(&adw::ButtonContent::builder().icon_name("list-add-symbolic").label(t("New server")).build()));
-    fab.add_css_class("fab");
-    fab.set_halign(gtk::Align::End);
-    fab.set_valign(gtk::Align::End);
-    fab.set_margin_end(16);
-    // Above the floating tab bar (CtrlBottomBarSpace + 12).
-    fab.set_margin_bottom(96);
-    {
-        let w = win.clone();
-        fab.connect_clicked(move |_| crate::ui::create::open(&w));
-    }
-    overlay.add_overlay(&fab);
-    {
-        let fab = fab.clone();
-        stack.connect_visible_child_name_notify(move |s| fab.set_visible(s.visible_child_name().as_deref() == Some("servers")));
-    }
     if let Ok(tab) = crate::test_env("CRAFTYCTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }
@@ -371,6 +353,10 @@ fn top_bar(st: &Rc<State>, broadcast: bool) -> gtk::Box {
     if broadcast {
         let s2 = st.clone();
         actions.push(icon_button("crafty-broadcast-symbolic", t("Broadcast"), move || broadcast_dialog(&s2)).upcast());
+        // "New server" sits here, not on a floating button: that one covered the servers' state in
+        // the list (and stayed on the "Can't reach Crafty" page).
+        let w = st.win.clone();
+        actions.push(icon_button("list-add-symbolic", t("New server"), move || crate::ui::create::open(&w)).upcast());
     }
     let w = st.win.clone();
     actions.push(avatar_button(&st.win, move || w.push(&crate::ui::you::page(&w))));
