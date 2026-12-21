@@ -1,6 +1,6 @@
 # CraftyCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/CraftyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/CraftyCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/CraftyCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/CraftyCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/CraftyCtrl-Linux?label=release)](https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 A native GTK4/libadwaita version of [CraftyCtrl](https://github.com/VoidedKN0X/CraftyCtrl), the app that
 manages your Minecraft servers on [Crafty Controller 4](https://craftycontrol.com), for Linux phones
@@ -14,31 +14,6 @@ Android app's Ctrl Tonal look. No Android runtime, no emulation, no web view.
   <img src="data/screenshots/2-server.png" width="200" alt="A server: players, CPU, memory and controls">
   <img src="data/screenshots/3-host.png" width="200" alt="The host: CPU, memory and storage">
 </p>
-
-## Install on your phone (postmarketOS / Alpine, aarch64)
-
-**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
-
-```sh
-sudo apk add craftyctrl
-```
-
-It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
-
-**Or by hand, from a release:**
-
-Download `CraftyCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
-[latest release](https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/latest), then on the phone:
-
-```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring
-tar xzf CraftyCtrl-Linux-*-aarch64-alpine.tar.gz && cd CraftyCtrl-Linux-*-aarch64-alpine
-sh install.sh
-```
-
-Open CraftyCtrl, enter your panel address (like `https://crafty.example.com`; without `https://` or
-`http://` HTTPS is used) and sign in with an **API key** (in Crafty: your profile → API Keys →
-Generate) or your **username and password**, plus your 2FA code if you use one. Crafty Controller 4.x.
 
 ## Features
 
@@ -109,6 +84,31 @@ is a soft accent pill with its name, switches tick through feedbackd, sub screen
 and the players or CPU sit in a glowing ring. System fonts only, with the system monospace font for the
 console and files.
 
+## Install on your phone (postmarketOS / Alpine, aarch64)
+
+**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
+
+```sh
+sudo apk add craftyctrl
+```
+
+It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
+
+**Or by hand, from a release:**
+
+Download `CraftyCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
+[latest release](https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/latest), then on the phone:
+
+```sh
+sudo apk add gtk4.0 libadwaita gnome-keyring
+tar xzf CraftyCtrl-Linux-*-aarch64-alpine.tar.gz && cd CraftyCtrl-Linux-*-aarch64-alpine
+sh install.sh
+```
+
+Open CraftyCtrl, enter your panel address (like `https://crafty.example.com`; without `https://` or
+`http://` HTTPS is used) and sign in with an **API key** (in Crafty: your profile → API Keys →
+Generate) or your **username and password**, plus your 2FA code if you use one. Crafty Controller 4.x.
+
 ## Built by GitHub
 
 **Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
@@ -119,6 +119,33 @@ builds has no secrets and the job that publishes runs none of the app's code.
 the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
 `gh attestation verify CraftyCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/CraftyCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
 (the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
+## Privacy
+
+CraftyCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/CraftyCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## Not possible on Phosh
+
+**Hide in screenshots** and **Hide in recent apps** (apps can't hide themselves from
+screenshots or the app switcher there; the settings are still kept in settings files), progress bars and
+grouping inside notifications (the progress notification says the percentage in its text instead, and Phosh
+groups CraftyCtrl's notifications by app), notification text hidden on the lock screen (that's Phosh's own
+setting), confirming "Forgot PIN?" and destructive actions with the phone's screen lock (no such prompt for
+apps: CraftyCtrl asks for your fingerprint through fprintd or your app PIN instead, and goes ahead after the
+confirmation alone when neither is set up, as Android does on a phone without a screen lock), the Android
+battery-optimisation and ntfy battery advice (Linux has no per-app battery limits), and the Android Keystore
+(the login and keys live in the keyring instead). On Android the ntfy app receives pushes; here CraftyCtrl
+subscribes to the ntfy server itself, so it does connect to the ntfy server you enter. "Colour from
+wallpaper" uses the accent colour picked in Phosh's settings, because Phosh offers no Material You palette from
+the wallpaper itself.
+
+## Development
+
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## The Ctrl series
 
@@ -182,22 +209,3 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 ## License
 
 GPL-3.0-only, like CraftyCtrl.
-
-## Not possible on Phosh
-
-**Hide in screenshots** and **Hide in recent apps** (apps can't hide themselves from
-screenshots or the app switcher there; the settings are still kept in settings files), progress bars and
-grouping inside notifications (the progress notification says the percentage in its text instead, and Phosh
-groups CraftyCtrl's notifications by app), notification text hidden on the lock screen (that's Phosh's own
-setting), confirming "Forgot PIN?" and destructive actions with the phone's screen lock (no such prompt for
-apps: CraftyCtrl asks for your fingerprint through fprintd or your app PIN instead, and goes ahead after the
-confirmation alone when neither is set up, as Android does on a phone without a screen lock), the Android
-battery-optimisation and ntfy battery advice (Linux has no per-app battery limits), and the Android Keystore
-(the login and keys live in the keyring instead). On Android the ntfy app receives pushes; here CraftyCtrl
-subscribes to the ntfy server itself, so it does connect to the ntfy server you enter. "Colour from
-wallpaper" uses the accent colour picked in Phosh's settings, because Phosh offers no Material You palette from
-the wallpaper itself.
-
-## Development
-
-Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
