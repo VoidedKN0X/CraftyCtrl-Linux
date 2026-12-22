@@ -610,6 +610,16 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     if let Ok(tab) = crate::test_env("CRAFTYCTRL_SERVER_TAB") {
         stack.set_visible_child_name(&tab);
     }
+    // For checking screens on a device: CRAFTYCTRL_PENDING=restart|stop|kill shows the buttons as
+    // they are while that action runs (test builds only).
+    if let Ok(a) = crate::test_env("CRAFTYCTRL_PENDING") {
+        pg.pending.set(match a.as_str() {
+            "restart" => Some(Power::Restart),
+            "stop" => Some(Power::Stop),
+            "kill" => Some(Power::Kill),
+            _ => None,
+        });
+    }
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&hb);
     tv.set_content(Some(&overlay));
@@ -1094,23 +1104,38 @@ fn power_controls(pg: &Rc<Page>, state: Option<ServerState>) -> gtk::Widget {
     let pending = pg.pending.get();
     let idle = pending.is_none();
     let live = matches!(state, Some(ServerState::Running) | Some(ServerState::Starting));
+    let longest = [Power::Restart, Power::Stop, Power::Kill].iter().map(|a| a.label().chars().count()).max().unwrap_or(0);
     let make = |a: Power| {
-        // Icon above the word, so the three buttons fit on a narrow phone in every language.
-        let c = vbox(2);
+        // The series' secondary button (CtrlSecondaryButton): an outlined control on the card, the
+        // icon beside the word. A long word ("Beenden erzwingen") goes onto a second line before
+        // it is ever cut.
+        let c = hbox(6);
         c.set_halign(gtk::Align::Center);
+        c.set_valign(gtk::Align::Center);
         if pending == Some(a) {
-            c.append(&adw::Spinner::new());
+            let sp = adw::Spinner::new();
+            sp.set_size_request(16, 16);
+            sp.set_valign(gtk::Align::Center);
+            c.append(&sp);
         } else {
-            c.append(&gtk::Image::from_icon_name(a.icon()));
+            let i = gtk::Image::from_icon_name(a.icon());
+            i.set_pixel_size(18);
+            c.append(&i);
         }
-        let l = gtk::Label::new(Some(a.label()));
-        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        l.add_css_class("caption-heading");
+        let l = gtk::Label::builder().label(a.label()).wrap(true).wrap_mode(gtk::pango::WrapMode::Word).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).justify(gtk::Justification::Center).xalign(0.5).build();
+        l.add_css_class("power-label");
+        // Longer words get a slightly smaller size before they take a second line (the Android
+        // app's stepped text size); a word is never broken.
+        l.add_css_class(match longest {
+            0..=7 => "size-l",
+            8..=10 => "size-m",
+            _ => "size-s",
+        });
         c.append(&l);
         let b = gtk::Button::builder().child(&c).hexpand(true).sensitive(idle).tooltip_text(a.label()).build();
         b.add_css_class("power-button");
         if a == Power::Kill {
-            b.add_css_class("danger-text");
+            b.add_css_class("danger");
         }
         let p2 = pg.clone();
         b.connect_clicked(move |_| {
@@ -1123,8 +1148,11 @@ fn power_controls(pg: &Rc<Page>, state: Option<ServerState>) -> gtk::Widget {
         b
     };
     if live {
-        let row = hbox(8);
-        row.set_homogeneous(true);
+        let row = hbox(6);
+        // Three equal buttons while the words are short (English); with longer ones each gets
+        // room in proportion to its word, so none wraps where another has space left.
+        let actions = [Power::Restart, Power::Stop, Power::Kill];
+        row.set_homogeneous(actions.iter().all(|a| a.label().chars().count() <= 7));
         row.append(&make(Power::Restart));
         row.append(&make(Power::Stop));
         row.append(&make(Power::Kill));

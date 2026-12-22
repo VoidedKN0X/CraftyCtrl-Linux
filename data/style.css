@@ -134,7 +134,16 @@ progressbar.horizontal.ctrl-progress > trough, progressbar.horizontal.ctrl-progr
 .warn { color: var(--ctrl-warn); }
 .error-text, .danger-text { color: var(--error-color); }
 .send-button { border-radius: 16px; min-width: 52px; min-height: 52px; }
-.power-button { min-height: 50px; }
+/* Restart, Stop and Kill (CtrlSecondaryButton): outlined controls on the card, 52 high, the word
+   in the text colour (Kill in the error colour, on the same fill, not a red one). */
+.power-button { min-height: 52px; padding: 4px 6px; border-radius: 16px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); color: var(--window-fg-color); box-shadow: none; }
+.power-button:hover, .power-button:active { background: var(--ctrl-raised); }
+.power-button.danger { color: var(--error-color); }
+.power-button:disabled { background: var(--card-bg-color); color: var(--ctrl-inactive); opacity: 1; }
+.power-button:disabled image { opacity: 1; }
+.power-label { font-weight: 600; font-size: 14px; }
+.power-label.size-m { font-size: 13px; }
+.power-label.size-s { font-size: 12.5px; }
 .big-button { min-height: 54px; font-weight: 600; }
 /* The app lock */
 .lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
