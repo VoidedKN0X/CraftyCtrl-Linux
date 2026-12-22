@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-22)
+
+Battery: CraftyCtrl no longer does anything while it is behind another app. The live connection is closed and the refresh timers rest until you come back (a covered server page used about 1 % of a processor core and woke the phone ten times a second; the dashboard about 5 %). A timer that ran eight times a second for as long as a server page was open is gone. Buttons wrap their words at large text sizes, long messages wrap, and tapping the open tab goes back to the top.
+
 ## v1.0.10 (2026-12-18)
 
 The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar. New server is now a + at the top: the floating button covered the list.
