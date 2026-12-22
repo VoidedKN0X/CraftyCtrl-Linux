@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.15 (2026-12-22)
+
+with unsaved server settings there were two back buttons, and the first one threw your changes away without asking. There is one now, and it asks. Emoji in the message of the day show as emoji.
+
 ## v1.0.14 (2026-12-22)
 
 The icon of the Stats tab shows a chart line again instead of a zigzag.
