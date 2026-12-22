@@ -237,8 +237,16 @@ pub fn pill(text: &str, suggested: bool, on: impl Fn(&gtk::Button) + 'static) ->
 pub fn button(text: &str, icon_name: Option<&str>, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = match icon_name {
         Some(i) => {
-            let c = adw::ButtonContent::builder().label(text).icon_name(i).build();
-            gtk::Button::builder().child(&c).build()
+            // Icon and words as in a ButtonContent, but the words may take a second line: at a large
+            // text size a long label ("Manage a player by name…") otherwise makes the whole page wider
+            // than the phone.
+            let c = gtk::Box::builder().orientation(gtk::Orientation::Horizontal).spacing(6).halign(gtk::Align::Center).build();
+            c.append(&gtk::Image::from_icon_name(i));
+            c.append(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).justify(gtk::Justification::Center).build());
+            let b = gtk::Button::builder().child(&c).build();
+            b.add_css_class("image-text-button");
+            b.update_property(&[gtk::accessible::Property::Label(text)]);
+            b
         }
         None => gtk::Button::with_label(text),
     };

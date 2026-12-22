@@ -43,16 +43,9 @@ fn icon_btn(icon: &str, tooltip: &str) -> gtk::Button {
 fn pulsing_bar() -> gtk::ProgressBar {
     let bar = progress(0.0, true);
     bar.set_pulse_step(0.08);
-    let w = bar.downgrade();
-    glib::timeout_add_local(std::time::Duration::from_millis(120), move || match w.upgrade() {
-        Some(b) => {
-            if b.is_mapped() {
-                b.pulse();
-            }
-            glib::ControlFlow::Continue
-        }
-        None => glib::ControlFlow::Break,
-    });
+    // The timer only exists while the bar can be seen: a bar on a tab that isn't open, or in a window
+    // behind another app, must not wake the phone eight times a second.
+    crate::ui::ctrl::tick_while_shown(&bar, 120, |b| b.pulse());
     bar
 }
 

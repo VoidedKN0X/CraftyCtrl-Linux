@@ -334,6 +334,14 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     {
         let s2 = Rc::downgrade(&st);
+        crate::ui::ctrl::live_only_on_screen(win.widget(), &overlay, &st.live, move || {
+            if let Some(s) = s2.upgrade() {
+                s.refresh(true);
+            }
+        });
+    }
+    {
+        let s2 = Rc::downgrade(&st);
         win.on_unlock(move || match s2.upgrade() {
             Some(s) => {
                 s.live.start();

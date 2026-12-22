@@ -632,6 +632,13 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
         });
         let p3 = pg.clone();
         page.connect_hidden(move |_| p3.live.stop());
+        // Behind another app: no socket, no work; back in front: connect and look again.
+        let p5 = Rc::downgrade(&pg);
+        crate::ui::ctrl::live_only_on_screen(pg.ctx.win.widget(), &page, &pg.live, move || {
+            if let Some(p) = p5.upgrade() {
+                p.refresh_stats(true);
+            }
+        });
         // Closed: what the page's parts registered on its shared state held the page (release.rs).
         let p4 = pg.clone();
         crate::ui::release::on_close(&page, move || {

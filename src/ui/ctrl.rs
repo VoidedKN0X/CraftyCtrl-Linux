@@ -723,9 +723,29 @@ pub fn poll_while_visible(widget: &impl IsA<gtk::Widget>, ms: impl Fn() -> u64 +
         let Some(wait) = ms.upgrade().map(|ms| ms()) else { return };
         glib::timeout_add_local_once(std::time::Duration::from_millis(wait), move || {
             let (Some(w), Some(run)) = (weak.upgrade(), f.upgrade()) else { return };
-            let shown = w.is_mapped() && w.root().map(|r| r.is_visible()).unwrap_or(false) && !crate::data::lock::is_locked();
+            // Behind another app (the compositor says the window isn't shown) nothing is asked either.
+            let covered = w.root().and_downcast::<gtk::Window>().is_some_and(|x| x.is_suspended());
+            let shown = w.is_mapped() && w.root().map(|r| r.is_visible()).unwrap_or(false) && !covered && !crate::data::lock::is_locked();
             if shown {
                 run();
+            }
+            // Behind another app the timer itself rests too; it starts again when the window is back.
+            if covered {
+                if let Some(win) = w.root().and_downcast::<gtk::Window>() {
+                    drop((w, run));
+                    let id = std::rc::Rc::new(std::cell::RefCell::new(None::<glib::SignalHandlerId>));
+                    let id2 = id.clone();
+                    let h = win.connect_suspended_notify(move |x| {
+                        if !x.is_suspended() {
+                            if let Some(h) = id2.take() {
+                                x.disconnect(h);
+                                schedule(weak.clone(), ms.clone(), f.clone());
+                            }
+                        }
+                    });
+                    id.replace(Some(h));
+                    return;
+                }
             }
             drop((w, run));
             schedule(weak, ms, f);
@@ -733,6 +753,79 @@ pub fn poll_while_visible(widget: &impl IsA<gtk::Widget>, ms: impl Fn() -> u64 +
     }
     let w: gtk::Widget = widget.clone().upcast();
     schedule(w.downgrade(), ms, f);
+}
+
+/// Calls [f] every [ms] milliseconds while `widget` is on screen (mapped, in a window that isn't behind
+/// another app). The timer is made when the widget appears and ends by itself when it is gone or covered.
+pub fn tick_while_shown<W: IsA<gtk::Widget>>(widget: &W, ms: u64, f: impl Fn(&W) + 'static) {
+    let f = Rc::new(f);
+    let running = Rc::new(std::cell::Cell::new(false));
+    let start = {
+        let (weak, f, running) = (widget.downgrade(), f.clone(), running.clone());
+        Rc::new(move || {
+            if running.replace(true) {
+                return;
+            }
+            let (weak, f, running) = (weak.clone(), f.clone(), running.clone());
+            glib::timeout_add_local(std::time::Duration::from_millis(ms), move || {
+                let shown = weak.upgrade().filter(|w| w.is_mapped() && !w.root().and_downcast::<gtk::Window>().is_some_and(|x| x.is_suspended()));
+                match shown {
+                    Some(w) => {
+                        f(&w);
+                        glib::ControlFlow::Continue
+                    }
+                    None => {
+                        running.set(false);
+                        glib::ControlFlow::Break
+                    }
+                }
+            });
+        })
+    };
+    let s = start.clone();
+    widget.connect_map(move |w| {
+        s();
+        // Back from behind another app: the timer ended there, so start it again.
+        if let Some(win) = w.root().and_downcast::<gtk::Window>() {
+            let (s2, ww) = (s.clone(), w.downgrade());
+            let id = win.connect_suspended_notify(move |x| {
+                if !x.is_suspended() && ww.upgrade().is_some_and(|w| w.is_mapped()) {
+                    s2();
+                }
+            });
+            let (win, id) = (win.downgrade(), std::cell::RefCell::new(Some(id)));
+            w.connect_unmap(move |_| {
+                if let (Some(win), Some(id)) = (win.upgrade(), id.take()) {
+                    win.disconnect(id);
+                }
+            });
+        }
+    });
+    if widget.is_mapped() {
+        start();
+    }
+}
+
+/// Closes a screen's live socket while CraftyCtrl is behind another app (the window is suspended) and
+/// opens it again, with [on_back] for a fresh look, when it is in front again and `widget` is still on
+/// screen. So a covered window holds no connection and does no work.
+pub fn live_only_on_screen(win: &adw::ApplicationWindow, widget: &impl IsA<gtk::Widget>, live: &Rc<crate::ui::live::Live>, on_back: impl Fn() + 'static) {
+    let (lw, ww) = (Rc::downgrade(live), widget.clone().upcast::<gtk::Widget>().downgrade());
+    let id = win.connect_suspended_notify(move |w| {
+        let (Some(live), Some(widget)) = (lw.upgrade(), ww.upgrade()) else { return };
+        if w.is_suspended() {
+            live.stop();
+        } else if widget.is_mapped() && !crate::data::lock::is_locked() {
+            live.start();
+            on_back();
+        }
+    });
+    let (win, id) = (win.downgrade(), std::cell::RefCell::new(Some(id)));
+    widget.connect_destroy(move |_| {
+        if let (Some(w), Some(id)) = (win.upgrade(), id.take()) {
+            w.disconnect(id);
+        }
+    });
 }
 
 /// The live refresh interval for open screens (Settings › Live stats).
@@ -833,6 +926,9 @@ pub fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'st
         b.connect_clicked(move |_| {
             if st.visible_child_name().as_deref() != Some(n) {
                 haptic("button-pressed");
+            } else if let Some(page) = st.visible_child() {
+                // A tap on the tab that is already open goes back to the top of its list.
+                to_top(&page);
             }
             st.set_visible_child_name(n);
         });
@@ -858,3 +954,34 @@ pub fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'st
     bar
 }
 
+/// Scrolls the tab's main list back to its top (a tap on the tab that is already open): the first
+/// scrolled list on screen under `page` that isn't at its top. Animated over a quarter of a second;
+/// at once when animations are off or the way is long. At the top already: nothing happens.
+fn to_top(page: &gtk::Widget) {
+    let mut queue = std::collections::VecDeque::from([page.clone()]);
+    while let Some(w) = queue.pop_front() {
+        if !w.is_mapped() {
+            continue;
+        }
+        if let Some(sc) = w.downcast_ref::<gtk::ScrolledWindow>() {
+            let adj = sc.vadjustment();
+            let from = adj.value();
+            if from > adj.lower() {
+                let animate = gtk::Settings::default().is_none_or(|s| s.is_gtk_enable_animations()) && from - adj.lower() < 20.0 * adj.page_size().max(1.0);
+                if animate {
+                    let (a2, to) = (adj.clone(), adj.lower());
+                    let target = adw::CallbackAnimationTarget::new(move |v| a2.set_value(v));
+                    adw::TimedAnimation::builder().widget(sc).value_from(from).value_to(to).duration(250).easing(adw::Easing::EaseOutCubic).target(&target).build().play();
+                } else {
+                    adj.set_value(adj.lower());
+                }
+                return;
+            }
+        }
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            c = x.next_sibling();
+            queue.push_back(x);
+        }
+    }
+}
