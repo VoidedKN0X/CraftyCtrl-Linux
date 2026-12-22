@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! CraftyCtrl for Linux phones: manage your Minecraft servers on Crafty Controller 4, on GTK4/libadwaita.
 
+mod plain;
 mod api;
 mod bg;
 mod ntfyctrl;
