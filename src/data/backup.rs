@@ -66,7 +66,7 @@ impl SettingsBackup {
             return None;
         }
         let s = root.get("settings")?.as_object()?;
-        let int = |k: &str| s.get(k).and_then(|v| v.as_u64()).map(|v| v as u32);
+        let int = |k: &str| s.get(k).and_then(|v| v.as_u64()).and_then(|v| u32::try_from(v).ok());
         let boolean = |k: &str| s.get(k).and_then(|v| v.as_bool());
         let id_ok = |x: &str| !x.is_empty() && x.len() <= 64 && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
         let players = s.get(K_PLAYERS).and_then(|v| v.as_array()).map(|a| {
@@ -129,5 +129,40 @@ impl SettingsBackup {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(settings: &str) -> String {
+        format!(r#"{{"app":"CraftyCtrl","kind":"settings","version":1,"settings":{settings}}}"#)
+    }
+
+    #[test]
+    fn there_and_back() {
+        let b = SettingsBackup { live: Some(5), interval: Some(60), screenshots: Some(true), recents: Some(false), players: Some(vec!["b-2".into(), "a-1".into()]) };
+        let back = SettingsBackup::parse(&b.to_json()).unwrap();
+        assert!(back.changes_from(&b).is_empty());
+        assert_eq!(back.players, Some(vec!["a-1".into(), "b-2".into()]));
+    }
+
+    #[test]
+    fn never_switches_protection_off() {
+        let on = SettingsBackup { screenshots: Some(true), recents: Some(true), ..Default::default() };
+        let off = SettingsBackup::parse(&file(r#"{"hide_screenshots":false,"hide_recents":false}"#)).unwrap();
+        assert!(off.changes_from(&on).is_empty());
+        assert_eq!(on.changes_from(&off).len(), 2);
+    }
+
+    #[test]
+    fn odd_files() {
+        for bad in ["", "[]", "{}", r#"{"app":"Other","kind":"settings","version":1,"settings":{}}"#, r#"{"app":"CraftyCtrl","kind":"settings","version":2,"settings":{}}"#] {
+            assert!(SettingsBackup::parse(bad).is_none(), "{bad}");
+        }
+        let b = SettingsBackup::parse(&file(r#"{"live_refresh_seconds":0,"alert_interval_seconds":4294967311,"player_alert_servers":["ok-1","ok-1","../x","",5]}"#)).unwrap();
+        assert_eq!((b.live, b.interval), (None, None));
+        assert_eq!(b.players, Some(vec!["ok-1".into()]));
     }
 }

@@ -773,3 +773,21 @@ pub fn watch(api: Api, server_id: String, name: String, kind: Kind, backup_id: O
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_push;
+
+    #[test]
+    fn reads_craftys_push() {
+        let id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+        for text in [format!("CRAFTYCTRL|crash_detected|{id}|My | server"), format!(r#"{{"username":"x","embeds":[{{"description":"CRAFTYCTRL|Crash_Detected|{id}|My server"}}]}}"#)] {
+            let e = parse_push(&text).unwrap();
+            assert_eq!((e.event.as_str(), e.server_id.as_deref()), ("crash_detected", Some(id)));
+        }
+        assert_eq!(parse_push("CRAFTYCTRL|kill||").unwrap().server_id, None);
+        for bad in ["", "hello", "CRAFTYCTRL|", "CRAFTYCTRL|stop server|x|y", "CRAFTYCTRL|kill|../../x|y"] {
+            assert!(parse_push(bad).is_none(), "{bad}");
+        }
+    }
+}

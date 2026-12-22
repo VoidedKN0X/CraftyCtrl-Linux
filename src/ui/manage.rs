@@ -316,13 +316,13 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     bar.set_revealed(false);
     content.append(&bar);
 
-    let (page, hb) = sub_page(t("Server settings"), Some("server.properties"), &content);
-    let back = gtk::Button::from_icon_name("go-previous-symbolic");
-    back.set_tooltip_text(Some(t("Back")));
-    back.add_css_class("icon-square");
-    back.set_valign(gtk::Align::Center);
-    back.set_visible(false);
-    hb.pack_start(&back);
+    // One back button, which asks about unsaved changes first.
+    let title = BackBar::new(t("Server settings"), Some("server.properties"), Some(Box::new(|| {})));
+    let (hb, back) = (title.hb.clone(), title.back.clone());
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&hb);
+    tv.set_content(Some(&content));
+    let page = adw::NavigationPage::builder().title(t("Server settings")).child(&tv).build();
     let win = base.win.clone();
     let me = Rc::new_cyclic(|w: &std::rc::Weak<Props>| {
         let w = w.clone();
@@ -376,7 +376,11 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     let w = Rc::downgrade(&me);
     me.back.connect_clicked(move |_| {
         if let Some(me) = w.upgrade() {
-            me.confirm_leave();
+            if me.changed_count() > 0 {
+                me.confirm_leave();
+            } else {
+                me.base.win.pop();
+            }
         }
     });
     me.load();
@@ -449,9 +453,8 @@ impl Props {
         }
         self.save.set_sensitive(!self.saving.get() && bad == 0);
         self.discard.set_sensitive(!self.saving.get());
-        // Unsaved changes: going back asks first.
+        // The back gesture and Escape would skip the question about unsaved changes.
         self.page.set_can_pop(!dirty);
-        self.back.set_visible(dirty);
     }
 
     fn confirm_leave(self: &Rc<Self>) {

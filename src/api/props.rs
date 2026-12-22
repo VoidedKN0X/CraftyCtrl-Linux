@@ -248,6 +248,15 @@ impl PropertiesFile {
     }
 }
 
+/// The four hex digits of a \\uXXXX that starts at `i`.
+fn unit(c: &[char], i: usize) -> Option<u16> {
+    if c.get(i) != Some(&'\\') || c.get(i + 1) != Some(&'u') {
+        return None;
+    }
+    let d = c.get(i + 2..i + 6)?;
+    d.iter().try_fold(0u16, |n, x| Some(n << 4 | x.to_digit(16)? as u16))
+}
+
 /// Java writes ':', '=', '#', '!' and non-ASCII escaped (minecraft\:normal, é). Show them plainly.
 pub fn unescape(v: &str) -> String {
     let c: Vec<char> = v.chars().collect();
@@ -256,13 +265,12 @@ pub fn unescape(v: &str) -> String {
     while i < c.len() {
         if c[i] == '\\' && i + 1 < c.len() {
             let n = c[i + 1];
-            if n == 'u' && i + 5 < c.len() {
-                let hexs: String = c[i + 2..i + 6].iter().collect();
-                if let Some(ch) = u32::from_str_radix(&hexs, 16).ok().and_then(char::from_u32) {
-                    out.push(ch);
-                    i += 6;
-                    continue;
-                }
+            // An emoji is written as two halves (UTF-16), one after the other.
+            if let Some(hi) = unit(&c, i) {
+                let pair = unit(&c, i + 6).and_then(|lo| char::decode_utf16([hi, lo]).next()?.ok()).filter(|x| x.len_utf16() == 2);
+                out.push(pair.or(char::from_u32(hi as u32)).unwrap_or('\u{fffd}'));
+                i += if pair.is_some() { 12 } else { 6 };
+                continue;
             }
             out.push(match n {
                 't' => '\t',
@@ -302,4 +310,80 @@ pub fn escape(v: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn set(k: &str, v: &str) -> (String, String) {
+        (k.into(), v.into())
+    }
+
+    const FILE: &str = "#Minecraft server properties\n#Tue Dec 22 10:00:00 UTC 2026\n\nmotd=A Minecraft Server\nmax-players = 20\npvp:true\nlevel-seed=\n";
+
+    #[test]
+    fn only_changed_lines_are_written() {
+        let f = PropertiesFile::new(FILE);
+        assert_eq!(f.render(&[]), FILE);
+        assert_eq!(f.render(&[set("max-players", "8")]), FILE.replace("max-players = 20", "max-players=8"));
+        assert_eq!(f.render(&[set("pvp", "false"), set("white-list", "true")]), FILE.replace("pvp:true", "pvp=false") + "white-list=true\n");
+    }
+
+    #[test]
+    fn windows_files_stay_windows_files() {
+        let crlf = format!("\u{feff}{}", FILE.replace('\n', "\r\n"));
+        let f = PropertiesFile::new(&crlf);
+        assert_eq!(f.render(&[]), crlf);
+        assert_eq!(f.render(&[set("max-players", "8")]), crlf.replace("max-players = 20", "max-players=8"));
+        assert_eq!(f.values()[0], set("motd", "A Minecraft Server"));
+    }
+
+    #[test]
+    fn values_as_java_reads_them() {
+        let f = PropertiesFile::new("a=1\n  b = x = y\n!c=2\n=lost\nno separator\na=3\nurl=http\\://a\\=b");
+        assert_eq!(f.values(), [set("a", "3"), set("b", "x = y"), set("url", "http\\://a\\=b")]);
+        // Both lines of a key change, so the last one can't win with the old value.
+        assert_eq!(PropertiesFile::new("a=1\na=3\n").render(&[set("a", "2")]), "a=2\na=2\n");
+        assert_eq!(PropertiesFile::new("").render(&[set("a", "2")]), "a=2\n");
+    }
+
+    #[test]
+    fn escapes_there_and_back() {
+        assert_eq!(escape("minecraft:normal"), "minecraft\\:normal");
+        assert_eq!(escape(" é😀 #1"), "\\ \\u00e9\\ud83d\\ude00 \\#1");
+        for v in ["", " led", "a b ", "C:\\dir", "é😀=!", "two\nlines", "§aGreen §lbold", "\\u0041", "tab\t"] {
+            assert_eq!(unescape(&escape(v)), v, "{v:?}");
+        }
+    }
+
+    #[test]
+    fn odd_escapes() {
+        assert_eq!(unescape("\\u00A7a"), "§a");
+        assert_eq!(unescape("\\ud83d\\uDE00!"), "😀!");
+        // Half an emoji, too few digits, a sign, a lone backslash: nothing is lost around it.
+        assert_eq!(unescape("a\\ud83db"), "a\u{fffd}b");
+        assert_eq!(unescape("\\ud83d\\u0041"), "\u{fffd}A");
+        assert_eq!(unescape("\\u12"), "u12");
+        assert_eq!(unescape("\\u+123"), "u+123");
+        assert_eq!(unescape("end\\"), "end\\");
+    }
+
+    #[test]
+    fn every_setting_has_a_sound_default() {
+        for list in [java(), bedrock()] {
+            for (i, p) in list.iter().enumerate() {
+                assert!(list[..i].iter().all(|q| q.key != p.key), "{} is there twice", p.key);
+                match p.kind {
+                    K::Choice => assert!(p.choices.contains(&p.default), "{}", p.key),
+                    K::Bool => assert!(["true", "false"].contains(&p.default), "{}", p.key),
+                    K::Int => {
+                        let n: i64 = p.default.parse().unwrap_or_else(|_| panic!("{}", p.key));
+                        assert!(p.min.is_none_or(|m| n >= m) && p.max.is_none_or(|m| n <= m), "{}", p.key);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
 }

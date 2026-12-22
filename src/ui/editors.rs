@@ -546,3 +546,24 @@ pub fn backup_editor(ctx: &Rc<Ctx>, config: BackupConfig) {
         after_saving(&ctx2, move || v());
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{cron_ok, time_ok};
+
+    #[test]
+    fn times_and_cron() {
+        for ok in ["0:00", "03:00", "23:59"] {
+            assert!(time_ok(ok), "{ok}");
+        }
+        for bad in ["", "24:00", "3", "3:5", "03:60", "+3:00", "003:00", "03:00:00"] {
+            assert!(!time_ok(bad), "{bad}");
+        }
+        for ok in ["* * * * *", "*/5 0-6 1,15 * 0", " 0  4 * * 1 "] {
+            assert!(cron_ok(ok), "{ok}");
+        }
+        for bad in ["", "* * * *", "* * * * * *", "@daily x x x x", "0 4 * * MON;rm"] {
+            assert!(!cron_ok(bad), "{bad}");
+        }
+    }
+}
