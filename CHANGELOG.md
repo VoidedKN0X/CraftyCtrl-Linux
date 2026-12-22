@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-22)
+
+Messages about a failed connection or a file that cannot be read or written no longer show the system's own text such as "Connection refused (os error 111)": they say what happened in plain words, in English, Dutch, French and German.
+
 ## v1.0.12 (2026-12-22)
 
 Battery: CraftyCtrl no longer does anything while it is behind another app. The live connection is closed and the refresh timers rest until you come back (a covered server page used about 1 % of a processor core and woke the phone ten times a second; the dashboard about 5 %). A timer that ran eight times a second for as long as a server page was open is gone. Buttons wrap their words at large text sizes, long messages wrap, and tapping the open tab goes back to the top.

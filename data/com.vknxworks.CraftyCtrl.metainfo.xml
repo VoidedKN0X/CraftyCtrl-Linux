@@ -61,6 +61,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.13" date="2026-12-22">
+      <description>
+        <p>Messages about a failed connection or a file that cannot be read or written no longer show the system's own text such as "Connection refused (os error 111)": they say what happened in plain words, in English, Dutch, French and German.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.13</url>
+    </release>
     <release version="1.0.12" date="2026-12-22">
       <description>
         <p>Battery: CraftyCtrl no longer does anything while it is behind another app. The live connection is closed and the refresh timers rest until you come back (a covered server page used about 1 % of a processor core and woke the phone ten times a second; the dashboard about 5 %). A timer that ran eight times a second for as long as a server page was open is gone. Buttons wrap their words at large text sizes, long messages wrap, and tapping the open tab goes back to the top.</p>
