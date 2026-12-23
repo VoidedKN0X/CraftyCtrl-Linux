@@ -424,7 +424,7 @@ pub async fn verify_user(win: &Window, title: &str, subtitle: &str) -> bool {
     let resolved = Rc::new(Cell::new(false));
     let parent = win.widget().clone();
     {
-        let (tx, entry, msg, resolved, parent) = (tx.clone(), entry.clone(), msg.clone(), resolved.clone(), parent.clone());
+        let (w, tx, entry, msg, resolved, parent) = (win.clone(), tx.clone(), entry.clone(), msg.clone(), resolved.clone(), parent.clone());
         d.connect_response(None, move |dlg, r| match r {
             "ok" => {
                 let pin = entry.text().to_string();
@@ -442,6 +442,8 @@ pub async fn verify_user(win: &Window, title: &str, subtitle: &str) -> bool {
             }
             "finger" => {
                 let (tx, resolved, msg, dlg, parent) = (tx.clone(), resolved.clone(), msg.clone(), dlg.clone(), parent.clone());
+                // The dialog has closed: without this the app would wait for a finger in silence.
+                w.toast(t("Touch the fingerprint sensor"));
                 rt::spawn_local(async move {
                     if lock::verify_fingerprint().await {
                         resolved.set(true);
