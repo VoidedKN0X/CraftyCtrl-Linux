@@ -395,6 +395,26 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     // The rows stay where they are from one refresh to the next: taking them out and putting them back
     // lost a tap that was going on just then, and laid the whole page out again every time.
     let (above, list_box) = (vbox(10), vbox(0));
+    let (figures, problem) = (Slot::new(), Slot::new());
+    let top = vbox(10);
+    top.set_margin_bottom(12);
+    top.append(&hero.root);
+    top.append(&figures.root);
+    above.append(&top);
+    above.append(&problem.root);
+    let head = hbox(8);
+    head.set_margin_top(12);
+    head.set_margin_bottom(6);
+    let l = gtk::Label::new(Some(t("Servers")));
+    l.add_css_class("list-head");
+    l.set_xalign(0.0);
+    l.set_hexpand(true);
+    head.append(&l);
+    let running = gtk::Label::new(None);
+    running.add_css_class("status-text");
+    running.add_css_class("dim-label");
+    head.append(&running);
+    above.append(&head);
     let me = Rc::downgrade(st);
     let render = move || {
         let Some(st) = me.upgrade() else { return };
@@ -438,25 +458,14 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             body.append(&above);
             body.append(&list_box);
         }
-        clear(&above);
-        above.append(&overview(&st, &hero));
-        if let Some(e) = err {
-            let s2 = st.clone();
-            above.append(&error_banner(&e, Some(Rc::new(move || s2.refresh(true)))));
-        }
-        let head = hbox(8);
-        head.set_margin_top(12);
-        head.set_margin_bottom(6);
-        let l = gtk::Label::new(Some(t("Servers")));
-        l.add_css_class("list-head");
-        l.set_xalign(0.0);
-        l.set_hexpand(true);
-        head.append(&l);
-        let r = gtk::Label::new(Some(&f("{running} / {total} running", &[("running", &st.running()), ("total", &list.len())]).to_uppercase()));
-        r.add_css_class("status-text");
-        r.add_css_class("dim-label");
-        head.append(&r);
-        above.append(&head);
+        overview(&st, &hero, &figures);
+        problem.show(err.clone().unwrap_or_default(), |b| {
+            if let Some(e) = &err {
+                let s2 = st.clone();
+                b.append(&error_banner(e, Some(Rc::new(move || s2.refresh(true)))));
+            }
+        });
+        running.set_label(&f("{running} / {total} running", &[("running", &st.running()), ("total", &list.len())]).to_uppercase());
         let mut cache = rows.borrow_mut();
         if cache.len() == list.len() && cache.iter().zip(&list).all(|((id, _), row)| *id == row.summary.id) {
             for ((_, lr), row) in cache.iter().zip(&list) {
@@ -480,15 +489,48 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         }
         *cache = next;
     };
-    render();
-    st.render.borrow_mut().push(Box::new(render));
+    render_when_seen(st, &sw, render);
     sw
 }
 
-/// Players online as the ring, then memory and storage.
-fn overview(st: &Rc<State>, hero: &RingHero) -> gtk::Box {
-    let b = vbox(10);
-    b.set_margin_bottom(12);
+/// Renders a tab now, after every answer while it is on screen, and when it comes back on screen.
+fn render_when_seen(st: &Rc<State>, sw: &gtk::ScrolledWindow, render: impl Fn() + 'static) {
+    render();
+    let render = Rc::new(render);
+    let (r, weak) = (render.clone(), sw.downgrade());
+    st.render.borrow_mut().push(Box::new(move || {
+        if weak.upgrade().is_some_and(|w| w.is_mapped()) {
+            r();
+        }
+    }));
+    sw.connect_map(move |_| render());
+}
+
+/// A part of a page that is only built again when what it shows (`key`) has changed. Taking a whole
+/// page apart every few seconds, for one new figure, laid it out and drew it again each time.
+struct Slot {
+    root: gtk::Box,
+    key: RefCell<Option<String>>,
+}
+
+impl Slot {
+    fn new() -> Slot {
+        Slot { root: vbox(10), key: RefCell::new(None) }
+    }
+
+    fn show(&self, key: String, build: impl FnOnce(&gtk::Box)) {
+        if self.key.borrow().as_ref() == Some(&key) {
+            return;
+        }
+        clear(&self.root);
+        build(&self.root);
+        self.root.set_visible(self.root.first_child().is_some());
+        self.key.replace(Some(key));
+    }
+}
+
+/// Players online as the ring, then memory and storage (in `slot`, under the ring).
+fn overview(st: &Rc<State>, hero: &RingHero, slot: &Slot) {
     let rows = st.rows.borrow();
     let live: Vec<&ServerStats> = rows.iter().filter_map(|r| r.stats.as_ref().filter(|s| s.running)).collect();
     let players: i64 = live.iter().map(|s| s.online.unwrap_or(0)).sum();
@@ -497,11 +539,8 @@ fn overview(st: &Rc<State>, hero: &RingHero) -> gtk::Box {
     hero.ring.set(if max > 0 { players as f64 / max as f64 } else { 0.0 }, &players.to_string(), (max > 0).then(|| format!("/{max}")).as_deref());
     hero.set_line(Some(&format!("{} {}/{}", t("Servers running"), live.len(), rows.len())));
     hero.set_sub(h.as_ref().and_then(|h| h.cpu_percent).map(|c| format!("CPU {c:.0}%")).as_deref());
-    if let Some(p) = hero.root.parent().and_downcast::<gtk::Box>() {
-        p.remove(&hero.root);
-    }
-    b.append(&hero.root);
-    if let Some(h) = h {
+    slot.show(format!("{h:?}", h = h.as_ref().map(|h| (h.mem_percent.map(|p| p.round()), &h.mem_used, &h.mem_total, &h.disks))), |b| {
+        let Some(h) = h else { return };
         if h.mem_percent.is_some() || !h.disks.is_empty() {
             let row = hbox(10);
             row.set_homogeneous(true);
@@ -523,8 +562,7 @@ fn overview(st: &Rc<State>, hero: &RingHero) -> gtk::Box {
             }
             b.append(&row);
         }
-    }
-    b
+    });
 }
 
 fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
@@ -545,6 +583,18 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         pull_to_refresh(&sw, move || s2.refresh(true));
     }
     let hero = ring_hero(t("CPU load"));
+    let content = vbox(10);
+    content.append(&hero.root);
+    let two = hbox(10);
+    two.set_homogeneous(true);
+    let (on, players) = (metric(t("Servers running"), false), metric(t("Players online"), false));
+    two.append(&on.root);
+    two.append(&players.root);
+    content.append(&two);
+    let (system, total, storage, machine) = (Slot::new(), Slot::new(), Slot::new(), Slot::new());
+    for s in [&system, &total, &storage, &machine] {
+        content.append(&s.root);
+    }
     let me = Rc::downgrade(st);
     let render = move || {
         let Some(st) = me.upgrade() else { return };
@@ -569,51 +619,56 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         } else {
             hd.subtitle.remove_css_class("error-text");
         }
-        clear(&body);
         let Some(h) = h else {
+            // Kept for the next answer, so not handed to `clear`.
+            if content.parent().is_some() {
+                body.remove(&content);
+            }
+            clear(&body);
             match herr {
                 Some(e) => body.append(&empty_state("crafty-host-symbolic", t("Host stats unavailable"), &e, None)),
                 None => body.append(&spinner()),
             }
             return;
         };
+        if content.parent().is_none() {
+            clear(&body);
+            body.append(&content);
+        }
         // CPU as the ring, then servers running and players online.
         hero.ring.set(h.cpu_percent.unwrap_or(0.0) / 100.0, &h.cpu_percent.map(|c| format!("{c:.0}")).unwrap_or_else(|| "—".into()), h.cpu_percent.map(|_| "%"));
         hero.set_line(h.cpu_cores.map(|c| plural(c, "{n} core", "{n} cores", &[])).as_deref());
         hero.set_sub(None);
-        if let Some(p) = hero.root.parent().and_downcast::<gtk::Box>() {
-            p.remove(&hero.root);
-        }
-        body.append(&hero.root);
         let rows = st.rows.borrow().clone();
         let running = st.running();
-        let players: i64 = rows.iter().filter_map(|r| r.stats.as_ref().filter(|s| s.running).and_then(|s| s.online)).sum();
-        let two = hbox(10);
-        two.set_homogeneous(true);
-        let m1 = metric(t("Servers running"), false);
-        m1.set(&running.to_string(), Some(&format!(" / {}", rows.len())), None, None);
-        two.append(&m1.root);
-        let m2 = metric(t("Players online"), false);
-        m2.set(&players.to_string(), None, None, None);
-        two.append(&m2.root);
-        body.append(&two);
-        let sys = card(Some(t("System")));
-        sys.append(&meter("CPU", h.cpu_percent, h.cpu_percent.map(|c| format!("{c:.0} %{}", h.cpu_freq.as_ref().map(|f0| format!(" · {f0}")).unwrap_or_default())).as_deref()));
-        sys.append(&meter(t("Memory"), h.mem_percent, used_of(h.mem_used.as_deref(), h.mem_total.as_deref()).as_deref()));
-        body.append(&sys);
-        if let Some(stt) = h.storage_total() {
+        let online: i64 = rows.iter().filter_map(|r| r.stats.as_ref().filter(|s| s.running).and_then(|s| s.online)).sum();
+        on.set(&running.to_string(), Some(&format!(" / {}", rows.len())), None, None);
+        players.set(&online.to_string(), None, None, None);
+        let cpu = h.cpu_percent.map(|c| format!("{c:.0} %{}", h.cpu_freq.as_ref().map(|f0| format!(" · {f0}")).unwrap_or_default()));
+        let mem = used_of(h.mem_used.as_deref(), h.mem_total.as_deref());
+        system.show(format!("{:?}", (&cpu, &mem, h.mem_percent.map(|p| p.round()))), |b| {
+            let sys = card(Some(t("System")));
+            sys.append(&meter("CPU", h.cpu_percent, cpu.as_deref()));
+            sys.append(&meter(t("Memory"), h.mem_percent, mem.as_deref()));
+            b.append(&sys);
+        });
+        total.show(format!("{:?}", h.disks), |b| {
+            let Some(stt) = h.storage_total() else { return };
             let m = metric(t("Total storage used"), false);
             let mut cap = f("{size} free", &[("size", &size_text(stt.free))]);
             if stt.disks > 1 {
                 cap.push_str(&format!(" · {}", plural(stt.disks as i64, "{n} disk", "{n} disks", &[])));
             }
             m.set(&size_text(stt.used), Some(&format!(" / {} · {:.0}%", size_text(stt.total), stt.percent())), Some(stt.percent() / 100.0), Some(&cap));
-            body.append(&m.root);
-        }
+            b.append(&m.root);
+        });
         // Disks, then how much each server's world takes up.
         let mut worlds: Vec<(String, String)> = rows.iter().filter_map(|r| r.stats.as_ref().and_then(|s| s.world_size.clone()).map(|w| (r.summary.name.clone(), w))).collect();
         worlds.sort_by(|a, b| parse_size(&b.1).unwrap_or(0.0).partial_cmp(&parse_size(&a.1).unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
-        if !h.disks.is_empty() || !worlds.is_empty() {
+        storage.show(format!("{:?}", (&h.disks, &worlds)), |b| {
+            if h.disks.is_empty() && worlds.is_empty() {
+                return;
+            }
             let c = card(Some(t("Storage")));
             for d in &h.disks {
                 let mut parts = vec![];
@@ -644,20 +699,20 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
                     c.append(&stat_row(t("Total"), &size_text(sizes.iter().map(|x| x.unwrap()).sum())));
                 }
             }
-            body.append(&c);
-        }
-        if let Some(boot) = &h.boot_time {
+            b.append(&c);
+        });
+        let days = h.boot_time.as_ref().and_then(|b| parse_timestamp(Some(b))).map(|ts| (gtk::glib::real_time() / 1000 - ts) / 86_400_000);
+        machine.show(format!("{:?}", (&h.boot_time, days)), |b| {
+            let Some(boot) = &h.boot_time else { return };
             let c = card(Some(t("Machine")));
             c.append(&stat_row(t("Up since"), boot.split('.').next().unwrap_or(boot)));
-            if let Some(ts) = parse_timestamp(Some(boot)) {
-                let days = (gtk::glib::real_time() / 1000 - ts) / 86_400_000;
+            if let Some(days) = days {
                 c.append(&stat_row(t("Uptime"), &if days > 0 { plural(days, "{n} day", "{n} days", &[]) } else { t("under a day").into() }));
             }
-            body.append(&c);
-        }
+            b.append(&c);
+        });
     };
-    render();
-    st.render.borrow_mut().push(Box::new(render));
+    render_when_seen(st, &sw, render);
     sw
 }
 

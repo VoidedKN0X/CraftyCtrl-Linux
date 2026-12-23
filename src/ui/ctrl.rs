@@ -267,8 +267,8 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
 }
 
 /// CtrlHeroRing: one ring showing [fraction] in the accent, a sweep from the accent to a lighter tint and
-/// back, over a soft glow, with the number inside. 236 by 236 with an 18 wide stroke; it fills up (and
-/// follows later changes) over 0.9 s.
+/// back, over a soft glow, with the number inside. 236 by 236 with an 18 wide stroke; it fills up
+/// over 0.9 s the first time.
 pub struct Ring {
     pub root: gtk::Overlay,
     area: gtk::DrawingArea,
@@ -294,30 +294,30 @@ impl Ring {
                 // Too small to see, or off screen: no animation (and no frames) for it.
                 self.shown.set(f);
                 self.area.queue_draw();
+            } else if self.shown.get() > 0.0 {
+                // It fills up once; a new load every few seconds is drawn at once. Moving there frame by
+                // frame kept the screen drawing for a good part of the time.
+                self.from.set((f, glib::monotonic_time()));
+                self.shown.set(f);
+                self.area.queue_draw();
             } else {
                 self.from.set((self.shown.get(), glib::monotonic_time()));
                 // One animation at a time: a running one just heads for the new value.
                 if !self.animating.replace(true) {
-                    let (area, shown, target, from, animating) = (self.area.clone(), self.shown.clone(), self.target.clone(), self.from.clone(), self.animating.clone());
-                    let last = Cell::new(0i64);
-                    self.area.add_tick_callback(move |_, clock| {
+                    let (area, shown, target, from, animating) = (self.area.downgrade(), self.shown.clone(), self.target.clone(), self.from.clone(), self.animating.clone());
+                    // From a timer, about 14 pictures a second: a tick callback runs the window's frame
+                    // clock at the screen's full rate for as long as it lasts.
+                    glib::timeout_add_local(std::time::Duration::from_millis(70), move || {
+                        let Some(area) = area.upgrade() else { return glib::ControlFlow::Break };
                         let (start, t0) = from.get();
                         let p = ((glib::monotonic_time() - t0) as f64 / 900_000.0).min(1.0);
-                        // About 30 redraws a second are enough for a ring filling up (the glow makes each costly).
-                        let now = clock.frame_time();
-                        if p < 1.0 && now - last.get() < 30_000 {
-                            return glib::ControlFlow::Continue;
-                        }
-                        last.set(now);
-                        let eased = 1.0 - (1.0 - p).powi(3);
-                        shown.set(start + (target.get() - start) * eased);
+                        shown.set(start + (target.get() - start) * (1.0 - (1.0 - p).powi(3)));
                         area.queue_draw();
                         if p >= 1.0 {
                             animating.set(false);
-                            glib::ControlFlow::Break
-                        } else {
-                            glib::ControlFlow::Continue
+                            return glib::ControlFlow::Break;
                         }
+                        glib::ControlFlow::Continue
                     });
                 }
             }
