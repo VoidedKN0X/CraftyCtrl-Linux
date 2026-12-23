@@ -191,7 +191,7 @@ fn send(key: &str, title: &str, body: Option<&str>, priority: gio::NotificationP
     });
 }
 
-fn withdraw(key: &str) {
+pub fn withdraw(key: &str) {
     APP.with(|a| {
         let app_now = a.borrow().clone();
         if let Some(app) = app_now.as_ref() {

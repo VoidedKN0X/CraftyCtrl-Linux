@@ -243,6 +243,9 @@ pub fn lock_screen(win: &Window) {
     let p = pad(t("CraftyCtrl is locked"), submit, fingerprint.clone());
     pad_cell.replace(Some(p.clone()));
     p.set_message(if crate::data::prefs::load().app_lock_fingerprint && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.") } else { t("Enter your PIN") }, false);
+    if crate::data::reset::failed() {
+        p.set_message(t("Not everything could be deleted, so the app lock stays on. Try again."), true);
+    }
     let w = win.clone();
     p.bottom.append(&flat(t("Forgot PIN?"), move |_| forgot(&w)));
     if lock::lockout_remaining() > 0 {
@@ -257,23 +260,24 @@ pub fn lock_screen(win: &Window) {
     }
 }
 
-/// "Forgot PIN?": signs out, turns server alerts off and forgets the panels on this phone.
+/// "Forgot PIN?": everything CraftyCtrl keeps goes, then the lock (reset.rs). Asked twice, then the phone's
+/// own password.
 fn forgot(win: &Window) {
-    let w2 = win.clone();
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your Crafty login. CraftyCtrl will forget the panel addresses and logins on this phone and turn off server alerts. Your servers on Crafty aren't touched. Crafty isn't told either: there, this sign-in stays valid until it expires or you revoke it."), t("Sign out and reset"), true, move || {
-        let w3 = w2.clone();
-        rt::spawn_local(async move {
-            // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-            if !crate::data::guard::phone_password().await {
-                w3.toast(t("Couldn't confirm it's you"));
-                return;
-            }
-            if !rt::run(crate::data::reset::run()).await {
-                w3.toast(t("Couldn't delete everything, so the app lock stays on. Try again."));
-                return;
-            }
-            crate::bg::sync();
-            w3.show_login(Some(t("PIN removed. Sign in again to continue.").to_string()));
+    let w = win.clone();
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, CraftyCtrl erases:\n\n• your panel's address and sign-in\n• the certificates you confirmed\n• server alerts and the push address\n• CraftyCtrl's other settings\n\nYour servers on Crafty aren't touched. Crafty isn't told: there, this sign-in stays valid until it expires or you revoke it. CraftyCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first."), t("Continue"), true, move || {
+        let w2 = w.clone();
+        confirm(w.widget(), t("Erase it for good?"), t("This can't be undone. CraftyCtrl starts again, as if it was just installed."), t("Erase everything"), true, move || {
+            let w3 = w2.clone();
+            rt::spawn_local(async move {
+                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                if !crate::data::guard::phone_password().await {
+                    w3.toast(t("Couldn't confirm it's you"));
+                    return;
+                }
+                // Everything is deleted at the next start, which is now (reset.rs).
+                crate::data::reset::start();
+                w3.toast(t("Something went wrong"));
+            });
         });
     });
 }
@@ -376,7 +380,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
 }
 
 pub fn enable(win: &Window) {
-    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the only way back in is to sign out and sign in again.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
+    flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in CraftyCtrl.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
 }
 
 pub fn change(win: &Window) {

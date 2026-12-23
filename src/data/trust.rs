@@ -88,8 +88,3 @@ pub fn forget_pin(base: &str) {
         with(|t| t.pins.remove(&o), true);
     }
 }
-
-/// "Forgot PIN?": forget every confirmed certificate and every panel that may use HTTP.
-pub fn forget_all() {
-    with(|t| *t = Trust::default(), true);
-}

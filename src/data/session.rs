@@ -257,21 +257,6 @@ pub async fn sign_out() {
     set_live_token(None);
 }
 
-/// "Forgot PIN?": every panel, token and the remembered address and user name go. False: the keyring
-/// didn't answer or kept a token.
-pub async fn wipe() -> bool {
-    set_live_token(None);
-    let Some(kr) = keyring().await else { return false };
-    let mut gone = true;
-    for kind in ["token", "token-bg"] {
-        gone &= kr.delete(&HashMap::from([("application", crate::app_id()), ("kind", kind)])).await.is_ok();
-    }
-    if gone {
-        write(&Stored::default());
-    }
-    gone
-}
-
 /// Seals or unseals every saved token to match [seal] (only while the vault is open).
 pub async fn apply_sealing(seal: bool) {
     let s = read();

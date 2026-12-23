@@ -70,7 +70,7 @@ by a redirect; your login is kept in the keyring (gnome-keyring), with a passwor
 kept; the **app lock** with its own PIN (600,000 rounds of PBKDF2; your login is sealed with it while
 CraftyCtrl is locked), fingerprint unlock through fprintd, a wait after wrong PINs that survives restarts,
 "lock again" after 0 to 60 minutes away or only at restart, and "Forgot PIN?", which asks for
-the phone's own password and signs you out here before the lock goes off. What the alert checks saw
+the phone's own password and erases everything CraftyCtrl keeps here, the lock last. What the alert checks saw
 (with player names) is encrypted at rest.
 
 **Everything else**: back up and restore settings to a file (the Android app's format; never a login,
