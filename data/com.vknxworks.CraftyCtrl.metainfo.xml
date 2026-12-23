@@ -61,6 +61,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.20" date="2026-12-23">
+      <description>
+        <p>"Forgot PIN?" now erases everything CraftyCtrl keeps on this phone (sign-in, confirmed certificates, alerts, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.20</url>
+    </release>
     <release version="1.0.19" date="2026-12-23">
       <description>
         <p>Host comes back by itself after the server had trouble, such as a restart, instead of staying Offline until you open the app again.</p>
