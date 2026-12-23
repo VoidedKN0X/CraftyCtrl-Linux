@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-23)
+
+Forgot PIN? now asks for the phone's own password, removes your panels and logins before the app lock goes off, and finishes a reset that was interrupted. Taps in the server list are no longer lost while it refreshes, long titles fit, and sizes use a comma in Dutch, French and German.
+
 ## v1.0.15 (2026-12-22)
 
 with unsaved server settings there were two back buttons, and the first one threw your changes away without asking. There is one now, and it asks. Emoji in the message of the day show as emoji.
