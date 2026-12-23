@@ -72,6 +72,10 @@ impl State {
         }
         self.last_rest.set(now);
         let (me, api) = (self.clone(), self.api.clone());
+        if force {
+            // Asked for by hand: the account may have been given access since.
+            self.host_denied.set(false);
+        }
         let denied = self.host_denied.get();
         rt::spawn_local(async move {
             let api2 = api.clone();

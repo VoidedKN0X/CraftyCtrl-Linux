@@ -394,10 +394,15 @@ impl Api {
 
     /// Host CPU/RAM/disk: /crafty/stats, else the Prometheus endpoint.
     pub async fn host_stats(&self) -> R<HostStats> {
+        let mut trouble = None;
         let first = match self.get("/crafty/stats").await {
             Ok(v) => Some(HostStats::from_json(&v)),
             Err(e) if e.code == 401 || e.kind == "LOCKED" => return Err(e),
-            Err(_) => None,
+            Err(e) => {
+                // A server that is restarting or can't be reached has not refused anything.
+                trouble = Some(e).filter(|e| e.code == 0 || e.code >= 500);
+                None
+            }
         };
         if let Some(h) = first.filter(|h| !h.is_empty()) {
             return Ok(h);
@@ -409,7 +414,7 @@ impl Api {
                 return Ok(m);
             }
         }
-        Err(CraftyError::new(code, "HOST_STATS", t("Host stats need an account with full panel access.")))
+        Err(trouble.unwrap_or_else(|| CraftyError::new(code, "HOST_STATS", t("Host stats need an account with full panel access."))))
     }
 
     /// Lists a folder or reads a file.
