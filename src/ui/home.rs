@@ -392,6 +392,9 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     let rows: Rc<RefCell<Vec<(String, ListRow)>>> = Rc::new(RefCell::new(vec![]));
     // The ring stays from one refresh to the next, so it moves to the new value instead of starting over.
     let hero = ring_hero(t("Players online"));
+    // The rows stay where they are from one refresh to the next: taking them out and putting them back
+    // lost a tap that was going on just then, and laid the whole page out again every time.
+    let (above, list_box) = (vbox(10), vbox(0));
     let me = Rc::downgrade(st);
     let render = move || {
         let Some(st) = me.upgrade() else { return };
@@ -406,7 +409,16 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             sub.push(plural(list.len() as i64, "{n} server", "{n} servers", &[]));
         }
         hd.subtitle.set_label(&sub.join(" · "));
-        clear(&body);
+        if list.is_empty() {
+            // Kept for the next list, so not handed to `clear`.
+            if above.parent().is_some() {
+                body.remove(&above);
+                body.remove(&list_box);
+                clear(&list_box);
+                rows.borrow_mut().clear();
+            }
+            clear(&body);
+        }
         if let (Some(e), true) = (&err, list.is_empty()) {
             let s2 = st.clone();
             body.append(&empty_state("network-offline-symbolic", t("Can't reach Crafty"), e, Some((t("Retry"), Rc::new(move || s2.refresh(true))))));
@@ -421,10 +433,16 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             body.append(&empty_state("crafty-servers-symbolic", t("No servers yet"), t("This account can't see any servers. Check its role in Crafty, or create one."), None));
             return;
         }
-        body.append(&overview(&st, &hero));
+        if above.parent().is_none() {
+            clear(&body);
+            body.append(&above);
+            body.append(&list_box);
+        }
+        clear(&above);
+        above.append(&overview(&st, &hero));
         if let Some(e) = err {
             let s2 = st.clone();
-            body.append(&error_banner(&e, Some(Rc::new(move || s2.refresh(true)))));
+            above.append(&error_banner(&e, Some(Rc::new(move || s2.refresh(true)))));
         }
         let head = hbox(8);
         head.set_margin_top(12);
@@ -438,9 +456,15 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         r.add_css_class("status-text");
         r.add_css_class("dim-label");
         head.append(&r);
-        body.append(&head);
-        let list_box = vbox(0);
+        above.append(&head);
         let mut cache = rows.borrow_mut();
+        if cache.len() == list.len() && cache.iter().zip(&list).all(|((id, _), row)| *id == row.summary.id) {
+            for ((_, lr), row) in cache.iter().zip(&list) {
+                server_row(row, lr);
+            }
+            return;
+        }
+        clear(&list_box);
         let mut next = vec![];
         for row in &list {
             let lr = match cache.iter().position(|(id, _)| *id == row.summary.id) {
@@ -451,16 +475,10 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
                 }
             };
             server_row(row, &lr);
-            if let Some(p) = lr.root.parent() {
-                if let Ok(b) = p.downcast::<gtk::Box>() {
-                    b.remove(&lr.root);
-                }
-            }
             list_box.append(&lr.root);
             next.push((row.summary.id.clone(), lr));
         }
         *cache = next;
-        body.append(&list_box);
     };
     render();
     st.render.borrow_mut().push(Box::new(render));

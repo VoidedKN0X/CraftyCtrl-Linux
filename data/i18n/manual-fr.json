@@ -37,5 +37,8 @@
 "Run in the background": "Exécuter en arrière-plan",
 "Keeps CraftyCtrl running after you close it, and starts it when you log in": "Garde CraftyCtrl actif après sa fermeture et le lance à la connexion",
 "Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Désactivé : CraftyCtrl s'arrête quand vous le fermez et ne se lance pas à la connexion ; les alertes serveur n'arrivent donc que lorsqu'il est ouvert.",
-"Watching {servers} · {running} · {players}": "Surveille {servers} · {running} · {players}"
+"Watching {servers} · {running} · {players}": "Surveille {servers} · {running} · {players}",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez.",
+"Couldn't confirm it's you": "Impossible de confirmer que c'est vous",
+"The PIN can't be recovered, because it encrypts your Crafty login. CraftyCtrl will forget the panel addresses and logins on this phone and turn off server alerts. Your servers on Crafty aren't touched. Crafty isn't told either: there, this sign-in stays valid until it expires or you revoke it.": "Le code PIN ne peut pas être récupéré, car il chiffre votre identifiant Crafty. CraftyCtrl oubliera les adresses de panneau et les identifiants sur ce téléphone et désactivera les alertes serveur. Vos serveurs sur Crafty ne sont pas touchés. Crafty n'en est pas informé non plus : cette connexion y reste valable jusqu'à ce qu'elle expire ou que vous la révoquiez."
 }

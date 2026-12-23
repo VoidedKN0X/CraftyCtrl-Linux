@@ -983,7 +983,8 @@ pub fn pretty_size(raw: &str) -> String {
         v /= 1024.0;
         i += 1;
     }
-    format!("{v:.1} {}", units[i])
+    let s = format!("{v:.1} {}", units[i]);
+    if crate::i18n::language() == "en" { s } else { s.replace('.', ",") }
 }
 
 pub fn size_text(bytes: f64) -> String {

@@ -259,34 +259,22 @@ pub fn lock_screen(win: &Window) {
 
 /// "Forgot PIN?": signs out, turns server alerts off and forgets the panels on this phone.
 fn forgot(win: &Window) {
-    let w = win.clone();
-    let go = move || {
-        let w2 = w.clone();
-        confirm(w.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your Crafty login. CraftyCtrl will sign out, turn off server alerts and forget the panel addresses and logins on this phone. Your servers on Crafty aren't touched."), t("Sign out and reset"), true, move || {
-            let w3 = w2.clone();
-            rt::spawn_local(async move {
-                rt::run(async {
-                    crate::data::session::wipe().await;
-                    lock::reset().await;
-                })
-                .await;
-                crate::data::prefs::update(|p| p.alerts_enabled = false);
-                crate::data::trust::forget_all();
-                crate::data::snapshots::reset();
-                crate::bg::sync();
-                w3.show_login(Some(t("PIN removed. Sign in again to continue.").to_string()));
-            });
-        });
-    };
-    // With a fingerprint on this phone, it's asked first, so someone who picks up the phone can't just reset the lock.
-    rt::spawn_local(async move {
-        if lock::fingerprint_available().await {
-            if lock::verify_fingerprint().await {
-                go();
+    let w2 = win.clone();
+    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered, because it encrypts your Crafty login. CraftyCtrl will forget the panel addresses and logins on this phone and turn off server alerts. Your servers on Crafty aren't touched. Crafty isn't told either: there, this sign-in stays valid until it expires or you revoke it."), t("Sign out and reset"), true, move || {
+        let w3 = w2.clone();
+        rt::spawn_local(async move {
+            // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+            if !crate::data::guard::phone_password().await {
+                w3.toast(t("Couldn't confirm it's you"));
+                return;
             }
-        } else {
-            go();
-        }
+            if !rt::run(crate::data::reset::run()).await {
+                w3.toast(t("Couldn't delete everything, so the app lock stays on. Try again."));
+                return;
+            }
+            crate::bg::sync();
+            w3.show_login(Some(t("PIN removed. Sign in again to continue.").to_string()));
+        });
     });
 }
 

@@ -69,7 +69,8 @@ was issued to and until when); HTTPS is never redirected to HTTP and nothing is 
 by a redirect; your login is kept in the keyring (gnome-keyring), with a password sign-in only the token is
 kept; the **app lock** with its own PIN (600,000 rounds of PBKDF2; your login is sealed with it while
 CraftyCtrl is locked), fingerprint unlock through fprintd, a wait after wrong PINs that survives restarts,
-"lock again" after 0 to 60 minutes away or only at restart, and "Forgot PIN?". What the alert checks saw
+"lock again" after 0 to 60 minutes away or only at restart, and "Forgot PIN?", which asks for
+the phone's own password and signs you out here before the lock goes off. What the alert checks saw
 (with player names) is encrypted at rest.
 
 **Everything else**: back up and restore settings to a file (the Android app's format; never a login,
@@ -134,7 +135,7 @@ Found a security problem? Please don't open a public issue: [report it privately
 screenshots or the app switcher there; the settings are still kept in settings files), progress bars and
 grouping inside notifications (the progress notification says the percentage in its text instead, and Phosh
 groups CraftyCtrl's notifications by app), notification text hidden on the lock screen (that's Phosh's own
-setting), confirming "Forgot PIN?" and destructive actions with the phone's screen lock (no such prompt for
+setting), confirming destructive actions with the phone's screen lock (no such prompt for
 apps: CraftyCtrl asks for your fingerprint through fprintd or your app PIN instead, and goes ahead after the
 confirmation alone when neither is set up, as Android does on a phone without a screen lock), the Android
 battery-optimisation and ntfy battery advice (Linux has no per-app battery limits), and the Android Keystore

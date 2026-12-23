@@ -39,5 +39,8 @@
 "Watching {servers} · {running} · {players}": "Überwacht {servers} · {running} · {players}",
 "Without this, the phone may suspend while the screen is off and checks pause, so alerts can arrive late. Uses more battery": "Ohne das kann das Telefon bei ausgeschaltetem Bildschirm in den Ruhezustand gehen und die Prüfungen pausieren, sodass Benachrichtigungen verspätet kommen können. Braucht mehr Akku",
 "You'll confirm with your fingerprint or app PIN when one is set up.": "Du bestätigst mit deinem Fingerabdruck oder der App-PIN, wenn eins davon eingerichtet ist.",
-"ntfy server": "ntfy-Server"
+"ntfy server": "ntfy-Server",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
+"Couldn't confirm it's you": "Konnte nicht bestätigen, dass du es bist",
+"The PIN can't be recovered, because it encrypts your Crafty login. CraftyCtrl will forget the panel addresses and logins on this phone and turn off server alerts. Your servers on Crafty aren't touched. Crafty isn't told either: there, this sign-in stays valid until it expires or you revoke it.": "Die PIN lässt sich nicht wiederherstellen, weil sie deine Crafty-Anmeldung verschlüsselt. CraftyCtrl vergisst die Panel-Adressen und Anmeldungen auf diesem Telefon und schaltet die Server-Benachrichtigungen aus. Deine Server auf Crafty bleiben unberührt. Crafty erfährt davon auch nichts: Dort bleibt diese Anmeldung gültig, bis sie abläuft oder du sie widerrufst."
 }

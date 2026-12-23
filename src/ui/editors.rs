@@ -356,7 +356,7 @@ impl TaskForm {
                 self.timing_area.append(&boxed(&[e.upcast_ref()]));
             }
             Timing::Cron => {
-                let e = field(t("Cron (minute hour day month weekday)"), &s.cron, true);
+                let e = field(t("Cron (min hour day month weekday)"), &s.cron, true);
                 limit(&e, 64, |_| true, false);
                 bind(&e, |st, v| st.cron = v);
                 self.timing_area.append(&boxed(&[e.upcast_ref()]));

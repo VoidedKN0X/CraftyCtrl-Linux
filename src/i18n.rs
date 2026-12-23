@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 static TABLE: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
 
-fn language() -> &'static str {
+pub fn language() -> &'static str {
     for name in gtk::glib::language_names() {
         let n = name.as_str();
         for l in ["nl", "fr", "de"] {

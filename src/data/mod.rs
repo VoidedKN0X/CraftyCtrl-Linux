@@ -3,6 +3,7 @@ pub mod backup;
 pub mod guard;
 pub mod lock;
 pub mod prefs;
+pub mod reset;
 pub mod session;
 pub mod snapshots;
 pub mod trust;

@@ -37,5 +37,8 @@
 "Run in the background": "Op de achtergrond draaien",
 "Keeps CraftyCtrl running after you close it, and starts it when you log in": "Houdt CraftyCtrl actief nadat je het sluit en start het wanneer je inlogt",
 "Off: CraftyCtrl stops when you close it and doesn't start when you log in, so server alerts only come while it's open.": "Uit: CraftyCtrl stopt wanneer je het sluit en start niet wanneer je inlogt, dus servermeldingen komen alleen terwijl het open is.",
-"Watching {servers} · {running} · {players}": "Bewaakt {servers} · {running} · {players}"
+"Watching {servers} · {running} · {players}": "Bewaakt {servers} · {running} · {players}",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"Couldn't confirm it's you": "Kon niet bevestigen dat jij het bent",
+"The PIN can't be recovered, because it encrypts your Crafty login. CraftyCtrl will forget the panel addresses and logins on this phone and turn off server alerts. Your servers on Crafty aren't touched. Crafty isn't told either: there, this sign-in stays valid until it expires or you revoke it.": "De pincode kan niet worden hersteld, omdat hij je Crafty-login versleutelt. CraftyCtrl vergeet de paneeladressen en logins op deze telefoon en zet servermeldingen uit. Je servers op Crafty blijven onaangeroerd. Crafty krijgt er ook niets van te horen: daar blijft deze aanmelding geldig tot ze verloopt of je ze intrekt."
 }
