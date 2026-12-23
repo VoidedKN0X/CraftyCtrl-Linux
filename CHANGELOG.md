@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-23)
+
+Host comes back by itself after the server had trouble, such as a restart, instead of staying Offline until you open the app again.
+
 ## v1.0.18 (2026-12-23)
 
 Uses about a third less processor time while Servers or Host is open: the pages change in place instead of being built again every 2 seconds.
