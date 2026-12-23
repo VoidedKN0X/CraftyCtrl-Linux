@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "craftyctrl"
-version = "1.0.17"
+version = "1.0.18"
 dependencies = [
  "aes-gcm",
  "async-channel",

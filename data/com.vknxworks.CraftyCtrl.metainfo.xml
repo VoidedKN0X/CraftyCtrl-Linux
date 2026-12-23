@@ -61,6 +61,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-23">
+      <description>
+        <p>Uses about a third less processor time while Servers or Host is open: the pages change in place instead of being built again every 2 seconds.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-23">
       <description>
         <p>When you confirm an action with your fingerprint, CraftyCtrl now says to touch the sensor.</p>
