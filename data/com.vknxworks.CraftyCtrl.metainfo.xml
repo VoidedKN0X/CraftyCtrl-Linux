@@ -91,6 +91,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.22" date="2026-12-24">
+      <description>
+        <p>The line under a server's name (version, players, memory) is no longer bold.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.22</url>
+    </release>
     <release version="1.0.21" date="2026-12-24">
       <description>
         <p>When the phone's keyring doesn't answer, CraftyCtrl no longer shows an empty window or an error: it says your sign-in can't be read right now, that you're not signed out, and goes on by itself as soon as the keyring answers. A PIN that couldn't be checked isn't called wrong and doesn't count as a wrong try. App lock can be switched on and off in Settings again: the PIN page used to close at once. A wait after wrong PINs goes on while the app is closed and doesn't begin again once it is over. Panels such as Manage a player now open at their full height.</p>
