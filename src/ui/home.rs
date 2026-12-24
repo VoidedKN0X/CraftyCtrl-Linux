@@ -391,7 +391,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     let sw = scrolled(&col);
     {
         let s2 = st.clone();
-        pull_to_refresh(&sw, move || s2.refresh(true));
+        crate::ui::pull::on_pull(&sw, move || s2.refresh(true));
     }
     let rows: Rc<RefCell<Vec<(String, ListRow)>>> = Rc::new(RefCell::new(vec![]));
     // The ring stays from one refresh to the next, so it moves to the new value instead of starting over.
@@ -584,7 +584,7 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     let sw = scrolled(&col);
     {
         let s2 = st.clone();
-        pull_to_refresh(&sw, move || s2.refresh(true));
+        crate::ui::pull::on_pull(&sw, move || s2.refresh(true));
     }
     let hero = ring_hero(t("CPU load"));
     let content = vbox(10);

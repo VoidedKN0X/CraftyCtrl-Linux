@@ -5,20 +5,50 @@
   <project_license>GPL-3.0-only</project_license>
   <name>CraftyCtrl</name>
   <summary>Manage your Minecraft servers on Crafty Controller</summary>
+  <summary xml:lang="nl">Beheer je Minecraft-servers op Crafty Controller</summary>
+  <summary xml:lang="fr">Gérez vos serveurs Minecraft sur Crafty Controller</summary>
+  <summary xml:lang="de">Verwalte deine Minecraft-Server auf Crafty Controller</summary>
   <developer id="com.vknxworks">
     <name>VKNXWorks</name>
   </developer>
   <description>
     <p>CraftyCtrl manages your Minecraft servers on Crafty Controller 4. It is the Linux version of CraftyCtrl for Android, talking to Crafty's REST API and WebSocket.</p>
+    <p xml:lang="nl">CraftyCtrl beheert je Minecraft-servers op Crafty Controller 4. Het is de Linux-versie van CraftyCtrl voor Android en gebruikt de REST-API en WebSocket van Crafty.</p>
+    <p xml:lang="fr">CraftyCtrl gère vos serveurs Minecraft sur Crafty Controller 4. C'est la version Linux de CraftyCtrl pour Android ; elle utilise l'API REST et le WebSocket de Crafty.</p>
+    <p xml:lang="de">CraftyCtrl verwaltet deine Minecraft-Server auf Crafty Controller 4. Es ist die Linux-Version von CraftyCtrl für Android und nutzt die REST-API und den WebSocket von Crafty.</p>
     <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <p xml:lang="nl">Rechtstreeks in Rust geschreven met GTK 4 en libadwaita, voor postmarketOS en andere Linux-telefoons met Phosh: geen Android-runtime, geen emulatie, geen webweergave.</p>
+    <p xml:lang="fr">Écrit nativement en Rust avec GTK 4 et libadwaita pour postmarketOS et les autres téléphones Linux avec Phosh : ni environnement Android, ni émulation, ni vue web.</p>
+    <p xml:lang="de">Nativ in Rust mit GTK 4 und libadwaita geschrieben, für postmarketOS und andere Linux-Telefone mit Phosh: keine Android-Laufzeit, keine Emulation, keine Webansicht.</p>
     <ul>
       <li>Server list with live status, CPU, memory, players and uptime</li>
+      <li xml:lang="nl">Serverlijst met live status, CPU, geheugen, spelers en uptime</li>
+      <li xml:lang="fr">Liste des serveurs avec état en direct, processeur, mémoire, joueurs et durée de fonctionnement</li>
+      <li xml:lang="de">Serverliste mit Live-Status, CPU, Speicher, Spielern und Laufzeit</li>
       <li>Each server's console, players, schedules, backups and files</li>
+      <li xml:lang="nl">Van elke server de console, spelers, planning, back-ups en bestanden</li>
+      <li xml:lang="fr">Console, joueurs, planifications, sauvegardes et fichiers de chaque serveur</li>
+      <li xml:lang="de">Konsole, Spieler, Zeitpläne, Sicherungen und Dateien jedes Servers</li>
       <li>Every server.properties option, plugins and mods, and logs</li>
+      <li xml:lang="nl">Elke optie van server.properties, plug-ins en mods, en logboeken</li>
+      <li xml:lang="fr">Chaque option de server.properties, plugins et mods, et journaux</li>
+      <li xml:lang="de">Jede Option von server.properties, Plugins und Mods sowie Protokolle</li>
       <li>Create Java and Bedrock servers</li>
+      <li xml:lang="nl">Java- en Bedrock-servers maken</li>
+      <li xml:lang="fr">Création de serveurs Java et Bedrock</li>
+      <li xml:lang="de">Java- und Bedrock-Server erstellen</li>
       <li>Panel users and roles</li>
+      <li xml:lang="nl">Gebruikers en rollen van het paneel</li>
+      <li xml:lang="fr">Utilisateurs et rôles du panneau</li>
+      <li xml:lang="de">Benutzer und Rollen des Panels</li>
       <li>Alerts when a server stops or crashes, and when players join</li>
+      <li xml:lang="nl">Waarschuwingen als een server stopt of crasht, en als spelers binnenkomen</li>
+      <li xml:lang="fr">Alertes quand un serveur s'arrête ou plante, et quand des joueurs arrivent</li>
+      <li xml:lang="de">Hinweise, wenn ein Server stoppt oder abstürzt und wenn Spieler beitreten</li>
       <li>HTTPS by default, app lock and settings backup</li>
+      <li xml:lang="nl">Standaard HTTPS, app-vergrendeling en back-up van de instellingen</li>
+      <li xml:lang="fr">HTTPS par défaut, verrouillage de l'app et sauvegarde des réglages</li>
+      <li xml:lang="de">Standardmäßig HTTPS, App-Sperre und Sicherung der Einstellungen</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.CraftyCtrl.desktop</launchable>

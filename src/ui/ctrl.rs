@@ -833,15 +833,6 @@ pub fn refresh_ms() -> u64 {
     crate::data::prefs::load().live_refresh_seconds as u64 * 1000
 }
 
-/// "Pull to refresh" for a scrolled list: dragging past the top calls [f].
-pub fn pull_to_refresh(sw: &gtk::ScrolledWindow, f: impl Fn() + 'static) {
-    sw.connect_edge_overshot(move |_, pos| {
-        if pos == gtk::PositionType::Top {
-            f();
-        }
-    });
-}
-
 /// A sub screen's top bar (CtrlTopBar): a 44 px square back button with a thin edge, then the title in
 /// bold on the left with an optional muted line under it, and actions on the right (pack_end).
 #[derive(Clone)]

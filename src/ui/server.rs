@@ -897,7 +897,7 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
     let sw = scrolled(&col);
     {
         let p2 = pg.clone();
-        pull_to_refresh(&sw, move || p2.refresh_stats(true));
+        crate::ui::pull::on_pull(&sw, move || p2.refresh_stats(true));
     }
     // The ring stays from one refresh to the next, so it moves to the new value instead of starting over.
     let ring = ring(true);

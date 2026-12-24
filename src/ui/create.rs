@@ -202,7 +202,7 @@ fn build(win: &Window) -> Rc<Form> {
     let version = entry_row(t("Minecraft version"), "");
     version.set_tooltip_text(Some(t("e.g. 1.21.4")));
     version.set_input_hints(gtk::InputHints::NO_SPELLCHECK);
-    let version_menu = gtk::MenuButton::builder().icon_name("pan-down-symbolic").valign(gtk::Align::Center).css_classes(["flat"]).build();
+    let version_menu = gtk::MenuButton::builder().icon_name("pan-down-symbolic").tooltip_text(t("Choose a version")).valign(gtk::Align::Center).css_classes(["flat"]).build();
     version.add_suffix(&version_menu);
     let version_note = note();
     java.append(&pair(&boxed(&version), &version_note));
