@@ -116,8 +116,17 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let g = group(Some(t("Privacy and security")), Some(&footer));
     let w = win.clone();
     g.add(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening CraftyCtrl. While locked, your Crafty login stays encrypted with the PIN.")), Some("system-lock-screen-symbolic"), p.app_lock, move |on| {
-        reopen(&w);
+        let below = w.nav().visible_page();
         if on { crate::ui::lock::enable(&w) } else { crate::ui::lock::disable(&w) }
+        // Drawn again when the PIN page has gone and this page is back in sight (done or cancelled).
+        if let Some(pin) = w.nav().visible_page().filter(|p| Some(p) != below.as_ref()) {
+            let w = w.clone();
+            pin.connect_hidden(move |_| {
+                if w.nav().visible_page() == below {
+                    reopen(&w);
+                }
+            });
+        }
     }));
     if p.app_lock {
         let w = win.clone();
