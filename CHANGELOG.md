@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-24)
+
+When the phone's keyring doesn't answer, CraftyCtrl no longer shows an empty window or an error: it says your sign-in can't be read right now, that you're not signed out, and goes on by itself as soon as the keyring answers. A PIN that couldn't be checked isn't called wrong and doesn't count as a wrong try. App lock can be switched on and off in Settings again: the PIN page used to close at once. A wait after wrong PINs goes on while the app is closed and doesn't begin again once it is over. Panels such as Manage a player now open at their full height.
+
 ## v1.0.20 (2026-12-23)
 
 "Forgot PIN?" now erases everything CraftyCtrl keeps on this phone (sign-in, confirmed certificates, alerts, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.
