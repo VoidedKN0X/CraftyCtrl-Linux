@@ -1,4 +1,13 @@
 {
+"Your sign-in can't be read now": "Je aanmelding kan nu niet worden gelezen",
+"This phone's keyring didn't answer, so nothing was changed. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus er is niets gewijzigd. Probeer het opnieuw.",
+"Try again": "Opnieuw proberen",
+"This phone's keyring isn't answering.": "De sleutelbos van deze telefoon antwoordt niet.",
+"This phone's keyring isn't answering, and it keeps your sign-in. You're not signed out: CraftyCtrl goes on by itself when the keyring answers.": "De sleutelbos van deze telefoon antwoordt niet, en die bewaart je aanmelding. Je bent niet afgemeld: CraftyCtrl gaat vanzelf verder als de sleutelbos antwoordt.",
+"This phone's keyring isn't answering, and it keeps your sign-in. CraftyCtrl goes on by itself when it answers.": "De sleutelbos van deze telefoon antwoordt niet, en die bewaart je aanmelding. CraftyCtrl gaat vanzelf verder als hij antwoordt.",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de vergrendeling staat nog aan. Probeer het opnieuw.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Wat deze telefoon bewaarde om je pincode mee te controleren is weg, dus geen enkele pincode kan nog worden gecontroleerd. Je pincode is niet fout. Met \"Pincode vergeten?\" begin je opnieuw.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de pincode kon niet worden gecontroleerd. Probeer het opnieuw.",
 "\"{name}\" will stop running. This can't be undone.": "\"{name}\" wordt niet meer uitgevoerd. Dit kan niet ongedaan worden gemaakt.",
 "-1 disables the watchdog.": "-1 zet de watchdog uit.",
 "0 disables it.": "0 zet dit uit.",

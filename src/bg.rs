@@ -230,7 +230,11 @@ async fn check(api: Api, player_servers: Vec<String>) -> Result<(Summary, Vec<Al
     let servers = api.servers().await?;
     let futs: Vec<_> = servers.iter().map(|s| api.stats(&s.id)).collect();
     let results: Vec<Option<ServerStats>> = crate::rt::join_limited(futs).await.into_iter().map(|r| r.ok()).collect();
-    let key = snapshots::data_key().await;
+    let key = snapshots::data_key().await.ok();
+    if key.is_none() && snapshots::any_sealed() {
+        // What the last check saw can't be read now; comparing with nothing would write over it.
+        return Err(CraftyError::new(0, "KEYRING", t("This phone's keyring isn't answering.")));
+    }
     let stored = snapshots::load(key.as_ref());
     let mut changed = vec![];
     let mut alerts = vec![];

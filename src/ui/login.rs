@@ -33,14 +33,21 @@ struct Form {
 pub fn switch_to(win: &Window, panel: &session::Panel) {
     let (w, p) = (win.clone(), panel.clone());
     rt::spawn_local(async move {
-        let token = rt::run(async move {
+        let token: Result<Option<String>, ()> = rt::run(async move {
+            // Read first: without an answer from the keyring nothing changes, and nobody is signed out.
+            let token = session::token(&p).await?;
             if !session::activate(&p).await {
-                return None;
+                return Ok(None);
             }
             session::sync_background_copy(crate::data::prefs::load().alerts_enabled).await;
-            session::token(&p).await
+            Ok(token)
         })
         .await;
+        let Ok(token) = token else {
+            crate::data::guard::ask_again();
+            w.toast(t("This phone's keyring didn't answer, so nothing was changed. Try again."));
+            return;
+        };
         crate::data::snapshots::reset();
         match token {
             Some(tok) => {
@@ -54,6 +61,20 @@ pub fn switch_to(win: &Window, panel: &session::Panel) {
             }
         }
     });
+}
+
+/// The keyring doesn't answer: never the sign-in form, as nobody is signed out.
+pub fn waiting() -> adw::NavigationPage {
+    let again: Rc<dyn Fn()> = Rc::new(|| {
+        if let Some(w) = Window::current() {
+            w.try_now();
+        }
+    });
+    let p = crate::ui::ctrl::empty_state("system-lock-screen-symbolic", t("Your sign-in can't be read now"), t("This phone's keyring isn't answering, and it keeps your sign-in. You're not signed out: CraftyCtrl goes on by itself when the keyring answers."), Some((t("Try again"), again)));
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&adw::HeaderBar::builder().show_title(false).build());
+    tv.set_content(Some(&p));
+    adw::NavigationPage::builder().title("CraftyCtrl").child(&tv).build()
 }
 
 pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::NavigationPage {

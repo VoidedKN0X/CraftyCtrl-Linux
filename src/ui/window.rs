@@ -21,6 +21,8 @@ struct Inner {
     toasts: adw::ToastOverlay,
     /// Called after the lock screen closed, so open screens can refresh.
     on_unlock: RefCell<Vec<Box<dyn Fn() -> bool>>>,
+    /// Ends the pause before the keyring is asked again.
+    again: RefCell<Option<async_channel::Sender<()>>>,
 }
 
 thread_local! {
@@ -47,6 +49,11 @@ impl Window {
             }
         });
         win.connect_is_active_notify(|w| {
+            if w.is_active()
+                && let Some(me) = Window::current()
+            {
+                me.try_now();
+            }
             if !w.is_active() {
                 lock::left_app();
             } else if lock::needs_unlock() {
@@ -55,7 +62,7 @@ impl Window {
                 }
             }
         });
-        let this = Self(Rc::new(Inner { win, nav, toasts, on_unlock: RefCell::new(vec![]) }));
+        let this = Self(Rc::new(Inner { win, nav, toasts, on_unlock: RefCell::new(vec![]), again: RefCell::new(None) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         // Crafty said the token is no longer valid: back to the sign-in form.
         let (tx, rx) = async_channel::unbounded::<()>();
@@ -139,18 +146,46 @@ impl Window {
         } else {
             let w = self.clone();
             rt::spawn_local(async move {
-                w.load_token().await;
+                w.load_token(true).await;
                 w.show_main();
             });
         }
     }
 
-    async fn load_token(&self) {
-        let token = match session::active() {
-            Some(p) => rt::run(async move { session::token(&p).await }).await,
-            None => None,
-        };
-        session::set_live_token(token);
+    /// Comes back when the keyring has answered. After two seconds without an answer the window says so
+    /// ([page]: in the place of what is there, or else below the lock screen's pad); it's asked again after 5
+    /// seconds, then ever less often, up to once a minute.
+    async fn load_token(&self, page: bool) {
+        let waiting = Rc::new(std::cell::Cell::new(true));
+        let (w, on) = (self.clone(), waiting.clone());
+        gtk::glib::timeout_add_seconds_local_once(2, move || {
+            if on.get() && page {
+                w.0.nav.replace(&[crate::ui::login::waiting()]);
+            } else if on.get() {
+                w.toast(t("This phone's keyring isn't answering, and it keeps your sign-in. CraftyCtrl goes on by itself when it answers."));
+            }
+        });
+        let mut pause = 5;
+        while let Some(p) = session::active() {
+            if let Ok(token) = rt::run(async move { session::token(&p).await }).await {
+                session::set_live_token(token);
+                break;
+            }
+            let (tx, rx) = async_channel::bounded::<()>(1);
+            self.0.again.replace(Some(tx));
+            rt::run(async move { tokio::time::timeout(std::time::Duration::from_secs(pause), rx.recv()).await.is_ok() }).await;
+            self.0.again.replace(None);
+            pause = (pause * 2).min(60);
+        }
+        waiting.set(false);
+    }
+
+    /// "Try again", or CraftyCtrl came back in front, while the keyring doesn't answer.
+    pub fn try_now(&self) {
+        if let Some(tx) = self.0.again.borrow().as_ref() {
+            crate::data::guard::ask_again();
+            let _ = tx.try_send(());
+        }
     }
 
     /// The sign-in form (nobody signed in).
@@ -223,7 +258,7 @@ impl Window {
 
     /// After the PIN or fingerprint opened the vault: the token comes back, then the screens carry on.
     pub async fn unlocked(&self) {
-        self.load_token().await;
+        self.load_token(false).await;
         lock::unlocked();
         let list = std::mem::take(&mut *self.0.on_unlock.borrow_mut());
         let kept: Vec<_> = list.into_iter().filter(|f| f()).collect();

@@ -40,23 +40,20 @@ fn read() -> State {
     std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
-fn attrs() -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::app_id().to_string()), ("kind", "data-key".to_string())])
-}
-
-/// The data key, made once and kept in the keyring. Never replaced while one exists.
-pub async fn data_key() -> Option<[u8; 32]> {
-    let kr = oo7::Keyring::new().await.ok()?;
-    kr.unlock().await.ok();
-    if let Some(item) = kr.search_items(&attrs()).await.ok()?.first() {
-        let v = item.secret().await.ok()?;
-        return <[u8; 32]>::try_from(&v[..]).ok();
+/// The data key, made once and kept in the keyring. Never replaced while one exists. Err: the keyring
+/// didn't answer.
+pub async fn data_key() -> Result<[u8; 32], ()> {
+    use crate::data::guard::{Secret, keyring};
+    let read = |v: Vec<u8>| <[u8; 32]>::try_from(&v[..]).map_err(|_| ());
+    if let Some(v) = keyring(crate::app_id(), "data-key", Secret::Get).await? {
+        return read(v);
     }
     use rand::RngCore;
     let mut k = [0u8; 32];
     rand::thread_rng().fill_bytes(&mut k);
-    kr.create_item("CraftyCtrl alert state key", &attrs(), k.to_vec(), true).await.ok()?;
-    Some(k)
+    keyring(crate::app_id(), "data-key", Secret::PutNew { label: "CraftyCtrl alert state key".into(), value: k.to_vec() }).await?;
+    // Only a key that reads back is used.
+    read(keyring(crate::app_id(), "data-key", Secret::Get).await?.ok_or(())?)
 }
 
 fn seal(key: Option<&[u8; 32]>, plain: &str) -> String {
@@ -74,6 +71,10 @@ fn open(key: Option<&[u8; 32]>, stored: &str) -> Option<String> {
         }
         None => Some(stored.to_string()),
     }
+}
+
+pub fn any_sealed() -> bool {
+    read().servers.values().any(|s| s.starts_with(SEALED))
 }
 
 /// Every snapshot, opened ([key] from [data_key]).

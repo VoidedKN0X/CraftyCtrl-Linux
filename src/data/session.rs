@@ -7,10 +7,11 @@
 //! With the app lock and server alerts both on, the alerts get their own copy of the active panel's token
 //! (keyring only), so they keep working while CraftyCtrl is locked.
 
-use std::collections::HashMap;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+
+use super::guard::{self, Secret};
 
 pub const API_KEY: &str = "API_KEY";
 pub const PASSWORD: &str = "PASSWORD";
@@ -112,39 +113,21 @@ pub fn last_username() -> String {
 
 // ---------- The keyring ----------
 
-fn attrs(kind: &str, panel: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::app_id().to_string()), ("kind", kind.to_string()), ("panel", panel.to_string())])
+async fn ask(kind: &str, panel: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    guard::keyring_of(crate::app_id(), kind, Some(("panel", panel)), what).await
 }
 
-/// The keyring, unlocked; None when it can't be opened within 15 s (no Secret Service, an unlock
-/// prompt nobody answers), so nothing waits on it for ever.
-pub(crate) async fn keyring() -> Option<oo7::Keyring> {
-    tokio::time::timeout(std::time::Duration::from_secs(15), async {
-        let kr = oo7::Keyring::new().await.ok()?;
-        kr.unlock().await.ok();
-        Some(kr)
-    })
-    .await
-    .ok()
-    .flatten()
-}
-
-async fn get_secret(kind: &str, panel: &str) -> Option<String> {
-    let kr = keyring().await?;
-    let items = kr.search_items(&attrs(kind, panel)).await.ok()?;
-    let s = items.first()?.secret().await.ok()?;
-    String::from_utf8(s.to_vec()).ok()
+/// Ok(None): there is none. Err: the keyring didn't answer, so that isn't known.
+async fn get_secret(kind: &str, panel: &str) -> Result<Option<String>, ()> {
+    Ok(ask(kind, panel, Secret::Get).await?.and_then(|b| String::from_utf8(b).ok()))
 }
 
 async fn put_secret(kind: &str, panel: &Panel, value: &str) -> bool {
-    let Some(kr) = keyring().await else { return false };
-    kr.create_item(&format!("CraftyCtrl: {}", panel.host()), &attrs(kind, &panel.id()), value.as_bytes().to_vec(), true).await.is_ok()
+    ask(kind, &panel.id(), Secret::Put { label: format!("CraftyCtrl: {}", panel.host()), value: value.as_bytes().to_vec() }).await.is_ok()
 }
 
 async fn delete_secret(kind: &str, panel: &str) {
-    if let Some(kr) = keyring().await {
-        let _ = kr.delete(&attrs(kind, panel)).await;
-    }
+    let _ = ask(kind, panel, Secret::Delete).await;
 }
 
 fn open(stored: &str) -> Option<String> {
@@ -156,21 +139,22 @@ fn wrap(token: &str) -> Option<String> {
     if crate::data::lock::enabled() { crate::data::lock::seal(token) } else { Some(token.to_string()) }
 }
 
-/// The token of [panel], or None while it's sealed and CraftyCtrl is locked.
-pub async fn token(panel: &Panel) -> Option<String> {
-    open(&get_secret("token", &panel.id()).await?)
+/// The token of [panel]; Ok(None) when there is none, or while it's sealed and CraftyCtrl is locked.
+/// Err: the keyring didn't answer.
+pub async fn token(panel: &Panel) -> Result<Option<String>, ()> {
+    Ok(get_secret("token", &panel.id()).await?.and_then(|s| open(&s)))
 }
 
 /// The token for server alerts, which run with the window closed or locked.
 pub async fn background_token() -> Option<String> {
     let p = active()?;
-    let stored = get_secret("token", &p.id()).await?;
+    let stored = get_secret("token", &p.id()).await.ok()??;
     if !crate::data::lock::is_sealed(&stored) {
         return Some(stored);
     }
     match open(&stored) {
         Some(t) => Some(t),
-        None => get_secret("token-bg", &p.id()).await,
+        None => get_secret("token-bg", &p.id()).await.ok()?,
     }
 }
 
@@ -204,7 +188,7 @@ pub async fn save(panel: &Panel, token: &str, stash: bool) -> Result<(), String>
 pub async fn sync_background_copy(alerts_on: bool) {
     let Some(p) = active() else { return };
     if crate::data::lock::enabled() && alerts_on {
-        if let Some(t) = token(&p).await {
+        if let Ok(Some(t)) = token(&p).await {
             put_secret("token-bg", &p, &t).await;
         }
     } else {
@@ -257,18 +241,34 @@ pub async fn sign_out() {
     set_live_token(None);
 }
 
-/// Seals or unseals every saved token to match [seal] (only while the vault is open).
-pub async fn apply_sealing(seal: bool) {
+/// Seals or unseals every saved token to match [seal] (only while the vault is open). False when one
+/// of them couldn't be read or written: that one is still as it was, so the lock must not go.
+#[must_use]
+pub async fn apply_sealing(seal: bool) -> bool {
     let s = read();
+    let mut all = true;
     for p in s.active.iter().chain(s.others.iter()) {
-        let Some(stored) = get_secret("token", &p.id()).await else { continue };
+        let stored = match get_secret("token", &p.id()).await {
+            Ok(Some(s)) => s,
+            Ok(None) => continue,
+            Err(()) => {
+                all = false;
+                continue;
+            }
+        };
         if crate::data::lock::is_sealed(&stored) == seal {
             continue;
         }
-        let Some(clear) = open(&stored) else { continue };
+        let Some(clear) = open(&stored) else {
+            // Sealed by a lock that is gone: nothing opens it any more.
+            all &= crate::data::lock::is_open();
+            continue;
+        };
         let value = if seal { crate::data::lock::seal(&clear) } else { Some(clear) };
-        if let Some(v) = value {
-            put_secret("token", p, &v).await;
-        }
+        all &= match value {
+            Some(v) => put_secret("token", p, &v).await && get_secret("token", &p.id()).await == Ok(Some(v)),
+            None => false,
+        };
     }
+    all
 }
