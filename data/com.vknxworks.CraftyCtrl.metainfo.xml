@@ -91,6 +91,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.23" date="2026-12-24">
+      <description>
+        <p>The app lock now covers everything of CraftyCtrl, open dialogs included. After unlocking, what was open and typed is still there.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.23</url>
+    </release>
     <release version="1.0.22" date="2026-12-24">
       <description>
         <p>The line under a server's name (version, players, memory) is no longer bold.</p>

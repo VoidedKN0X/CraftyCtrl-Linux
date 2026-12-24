@@ -4,6 +4,13 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-24)
+
+the app lock now covers everything of CraftyCtrl, open dialogs included. After unlocking, what was open and typed is still there.
+Fixed: the PIN question before a restart or a deletion could come back with buttons that did nothing after a wrong PIN.
+Fixed: opening a menu no longer counts as leaving the app, so it doesn't lock CraftyCtrl.
+Fixed: CraftyCtrl tries all addresses a panel's name has side by side, so one that doesn't answer no longer holds up the others.
+
 ## v1.0.22 (2026-12-24)
 
 the line under a server's name (version, players, memory) is no longer bold.
