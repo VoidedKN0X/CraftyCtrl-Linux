@@ -11,7 +11,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use super::guard::{self, Secret};
+use super::guard::Secret;
 
 pub const API_KEY: &str = "API_KEY";
 pub const PASSWORD: &str = "PASSWORD";
@@ -114,7 +114,10 @@ pub fn last_username() -> String {
 // ---------- The keyring ----------
 
 async fn ask(kind: &str, panel: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
-    guard::keyring_of(crate::app_id(), kind, Some(("panel", panel)), what).await
+    #[cfg(test)]
+    return super::fake_keyring::ask(kind, panel, what);
+    #[cfg(not(test))]
+    super::guard::keyring_of(crate::app_id(), kind, Some(("panel", panel)), what).await
 }
 
 /// Ok(None): there is none. Err: the keyring didn't answer, so that isn't known.
@@ -271,4 +274,23 @@ pub async fn apply_sealing(seal: bool) -> bool {
         };
     }
     all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::fake_keyring::with;
+
+    #[tokio::test]
+    async fn a_silent_keyring_is_not_signed_out() {
+        let p: Panel = serde_json::from_str(r#"{"url":"https://panel.example.org","username":"alice"}"#).unwrap();
+        assert_eq!(token(&p).await, Ok(None));
+        assert!(put_secret("token", &p, "token-1").await);
+        with(|k| (k.silent, k.writes) = (true, 0));
+        assert_eq!(token(&p).await, Err(()));
+        assert!(!put_secret("token", &p, "token-2").await);
+        with(|k| k.silent = false);
+        assert_eq!(token(&p).await, Ok(Some("token-1".into())));
+        assert_eq!(with(|k| k.writes), 0);
+    }
 }
