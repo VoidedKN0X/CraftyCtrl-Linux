@@ -54,7 +54,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let head = hbox(16);
     head.set_margin_start(8);
     head.set_margin_bottom(8);
-    let tile = gtk::Label::builder().label(username.as_deref().map(initials_of).unwrap_or_else(|| "◆".into())).css_classes(["avatar-tile"]).build();
+    let tile = gtk::Label::builder().label(username.as_deref().map(initials_of).unwrap_or_else(|| "◆".into())).css_classes(["avatar-tile"]).valign(gtk::Align::Center).build();
     head.append(&tile);
     let info = vbox(4);
     info.set_valign(gtk::Align::Center);

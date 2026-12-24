@@ -96,7 +96,7 @@ spinner { color: var(--accent-color); }
 .ctrl-progress.critical > trough > progress { background: var(--ctrl-critical); }
 progressbar.horizontal.ctrl-progress > trough, progressbar.horizontal.ctrl-progress > trough > progress { min-width: 0; }
 /* CtrlListRow: a divider along the top, 16 medium title, 12 muted meta and status. */
-.ctrl-row { padding: 8px 4px; min-height: 52px; border-radius: 0; border-top: 1px solid var(--ctrl-divider); }
+.ctrl-row { padding: 8px 4px; font-weight: 400; min-height: 52px; border-radius: 0; border-top: 1px solid var(--ctrl-divider); }
 .ctrl-row:hover { background: alpha(var(--window-fg-color), 0.04); }
 .ctrl-row-title { font-size: 12pt; font-weight: 500; }
 .status-text { font-size: 8.25pt; letter-spacing: 0; font-weight: 500; }
