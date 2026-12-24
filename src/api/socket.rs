@@ -170,9 +170,9 @@ pub fn connect(base: &str, server_id: Option<&str>, token: String) -> Option<(So
         if let Ok(v) = origin.parse() {
             h.insert("Origin", v);
         }
-        let tcp = match tokio::time::timeout(Duration::from_secs(10), tokio::net::TcpStream::connect((host.trim_matches(['[', ']']), port))).await {
-            Ok(Ok(s)) => s,
-            _ => {
+        let tcp = match super::dial::connect(host.trim_matches(['[', ']']), port, Duration::from_secs(10)).await {
+            Ok(s) => s,
+            Err(_) => {
                 let _ = tx.send(fail(false)).await;
                 return;
             }

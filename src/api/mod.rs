@@ -4,6 +4,7 @@
 //! accepted after the warning. Redirects are only followed on the same server (and never from HTTPS to
 //! HTTP), so the token, the password and request bodies never go anywhere else.
 
+pub mod dial;
 pub mod md5;
 pub mod models;
 pub mod props;

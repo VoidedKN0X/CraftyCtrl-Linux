@@ -12,6 +12,7 @@ pub mod editors;
 pub mod files;
 pub mod home;
 pub mod live;
+pub mod cover;
 pub mod lock;
 pub mod login;
 pub mod manage;
