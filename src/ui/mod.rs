@@ -28,3 +28,5 @@ pub mod you;
 pub mod release;
 #[cfg(feature = "testhooks")]
 pub mod soak;
+pub mod backup_whole;
+pub mod unreadable;

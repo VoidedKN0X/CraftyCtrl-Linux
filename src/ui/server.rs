@@ -455,7 +455,7 @@ pub fn open(win: &Window, id: &str, name: &str) {
 
 /// Plays the creeper (EasterEgg.kt): a long-press buzz, 2.2 s on screen, then a 0.5 s fade.
 fn fire_egg(egg: &gtk::DrawingArea) {
-    haptic("button-pressed");
+    haptic(crate::haptic::FIRM);
     egg.set_opacity(1.0);
     egg.set_visible(true);
     let e2 = egg.clone();
@@ -1441,19 +1441,10 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
         let (tv2, w) = (tv.clone(), pg.ctx.win.clone());
         let lp = gtk::GestureLongPress::new();
         lp.connect_pressed(move |_, x, y| {
-            let (bx, by) = tv2.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
-            if let Some(it) = tv2.iter_at_location(bx, by) {
-                let mut start = it;
-                start.set_line_offset(0);
-                let mut end = it;
-                if !end.ends_line() {
-                    end.forward_to_line_end();
-                }
-                let text = tv2.buffer().text(&start, &end, false).to_string();
-                if !text.trim().is_empty() {
-                    copy(&text);
-                    w.toast(t("Line copied"));
-                }
+            if let Some(line) = pressed_line(&tv2, x, y) {
+                crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
+                copy(&line);
+                w.toast(t("Line copied"));
             }
         });
         tv.add_controller(lp);

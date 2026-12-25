@@ -513,16 +513,8 @@ fn viewer(base: &Rc<Base>, file: LogFile) {
     let w = Rc::downgrade(&me);
     press.connect_pressed(move |_, x, y| {
         let Some(me) = w.upgrade() else { return };
-        let (bx, by) = me.view.window_to_buffer_coords(gtk::TextWindowType::Widget, x as i32, y as i32);
-        let Some(start) = me.view.iter_at_location(bx, by) else { return };
-        let mut start = start;
-        start.set_line_offset(0);
-        let mut end = start;
-        if !end.ends_line() {
-            end.forward_to_line_end();
-        }
-        let line = me.view.buffer().text(&start, &end, false).to_string();
-        if !line.is_empty() {
+        if let Some(line) = pressed_line(&me.view, x, y) {
+            crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
             copy(&line);
             me.base.win.toast(t("Line copied"));
         }

@@ -32,12 +32,12 @@ struct State {
     down_alerted: BTreeMap<String, i64>,
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     gtk::glib::user_data_dir().join("craftyctrl").join("alert_state.json")
 }
 
 fn read() -> State {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    crate::intact::load(&path())
 }
 
 /// The data key, made once and kept in the keyring. Never replaced while one exists. Err: the keyring
@@ -56,29 +56,23 @@ pub async fn data_key() -> Result<[u8; 32], ()> {
     read(keyring(crate::app_id(), "data-key", Secret::Get).await?.ok_or(())?)
 }
 
-fn seal(key: Option<&[u8; 32]>, plain: &str) -> String {
-    match key {
-        Some(k) => format!("{SEALED}{}", base64::engine::general_purpose::STANDARD.encode(crate::data::lock::seal_bytes(k, plain.as_bytes()))),
-        None => plain.to_string(),
-    }
+fn seal(key: &[u8; 32], plain: &str) -> String {
+    format!("{SEALED}{}", base64::engine::general_purpose::STANDARD.encode(crate::data::lock::seal_bytes(key, plain.as_bytes())))
 }
 
-fn open(key: Option<&[u8; 32]>, stored: &str) -> Option<String> {
+/// (One without the mark is from a version that wrote it in the open while the keyring was silent.)
+fn open(key: &[u8; 32], stored: &str) -> Option<String> {
     match stored.strip_prefix(SEALED) {
         Some(b) => {
             let raw = base64::engine::general_purpose::STANDARD.decode(b).ok()?;
-            String::from_utf8(crate::data::lock::open_bytes(key?, &raw)?).ok()
+            String::from_utf8(crate::data::lock::open_bytes(key, &raw)?).ok()
         }
         None => Some(stored.to_string()),
     }
 }
 
-pub fn any_sealed() -> bool {
-    read().servers.values().any(|s| s.starts_with(SEALED))
-}
-
 /// Every snapshot, opened ([key] from [data_key]).
-pub fn load(key: Option<&[u8; 32]>) -> HashMap<String, (Snapshot, bool)> {
+pub fn load(key: &[u8; 32]) -> HashMap<String, (Snapshot, bool)> {
     read()
         .servers
         .iter()
@@ -91,7 +85,7 @@ pub fn load(key: Option<&[u8; 32]>) -> HashMap<String, (Snapshot, bool)> {
 }
 
 /// Saves the snapshots that changed (a sealed copy differs every time it's made, so unchanged ones stay).
-pub fn store(key: Option<&[u8; 32]>, changed: Vec<(String, Snapshot)>) {
+pub fn store(key: &[u8; 32], changed: Vec<(String, Snapshot)>) {
     if changed.is_empty() {
         return;
     }
@@ -99,7 +93,7 @@ pub fn store(key: Option<&[u8; 32]>, changed: Vec<(String, Snapshot)>) {
     for (id, snap) in changed {
         s.servers.insert(id, seal(key, &serde_json::to_string(&snap).unwrap_or_default()));
     }
-    crate::data::write_json(&path(), &s);
+    let _ = crate::data::write_json(&path(), &s);
 }
 
 /// Claims the right to notify that [id] went down: false when it was notified in the last 10 minutes.
@@ -111,7 +105,7 @@ pub fn claim_down(id: &str) -> bool {
         return false;
     }
     s.down_alerted.insert(id.to_string(), now);
-    crate::data::write_json(&path(), &s);
+    let _ = crate::data::write_json(&path(), &s);
     true
 }
 

@@ -20,18 +20,18 @@ struct Trust {
 
 static STORE: RwLock<Option<Trust>> = RwLock::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     gtk::glib::user_config_dir().join("craftyctrl").join("trust.json")
 }
 
 fn with<T>(f: impl FnOnce(&mut Trust) -> T, write: bool) -> T {
     let mut g = STORE.write().unwrap();
     if g.is_none() {
-        *g = Some(std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default());
+        *g = Some(crate::intact::load(&path()));
     }
     let out = f(g.as_mut().unwrap());
     if write {
-        crate::data::write_json(&path(), g.as_ref().unwrap());
+        let _ = crate::data::write_json(&path(), g.as_ref().unwrap());
     }
     out
 }
@@ -51,6 +51,14 @@ pub fn cleartext_accepted(base: &str) -> bool {
         Some((_, true)) => true,
         Some((o, false)) => with(|t| t.cleartext.contains(&o), false),
         None => false,
+    }
+}
+
+/// (Nothing is written.)
+#[cfg(test)]
+pub fn accept_for_test(base: &str) {
+    if let Some((o, _)) = origin(base) {
+        with(|t| t.cleartext.push(o), false);
     }
 }
 

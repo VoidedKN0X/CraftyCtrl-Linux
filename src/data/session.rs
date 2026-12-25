@@ -44,16 +44,26 @@ struct Stored {
     last_username: String,
 }
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     gtk::glib::user_config_dir().join("craftyctrl").join("panels.json")
 }
 
 fn read() -> Stored {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    read_from(&path())
 }
 
-fn write(s: &Stored) {
-    crate::data::write_json(&path(), s);
+fn read_from(path: &std::path::Path) -> Stored {
+    let mut s: Stored = crate::intact::load(path);
+    // (Of a damaged row there may be too little left to be a panel.)
+    s.active = s.active.filter(|p| !p.url.is_empty());
+    s.others.retain(|p| !p.url.is_empty());
+    s
+}
+
+/// False: not on disk (a full phone), so nothing changed.
+#[must_use]
+fn write(s: &Stored) -> bool {
+    crate::data::write_json(&path(), s)
 }
 
 // ---------- The token on screen ----------
@@ -166,14 +176,12 @@ pub async fn background_token() -> Option<String> {
 pub async fn save(panel: &Panel, token: &str, stash: bool) -> Result<(), String> {
     let Some(value) = wrap(token) else { return Err(crate::i18n::t("Unlock CraftyCtrl first").into()) };
     let mut s = read();
-    if stash {
-        if let Some(a) = s.active.take() {
-            if a.id() != panel.id() {
-                delete_secret("token-bg", &a.id()).await;
-                s.others.retain(|o| o.id() != a.id());
-                s.others.push(a);
-            }
-        }
+    let known = s.active.iter().chain(&s.others).any(|p| p.id() == panel.id());
+    let mut stashed = None;
+    if stash && let Some(a) = s.active.take() && a.id() != panel.id() {
+        s.others.retain(|o| o.id() != a.id());
+        stashed = Some(a.id());
+        s.others.push(a);
     }
     s.others.retain(|o| o.id() != panel.id());
     if !put_secret("token", panel, &value).await {
@@ -182,7 +190,15 @@ pub async fn save(panel: &Panel, token: &str, stash: bool) -> Result<(), String>
     s.active = Some(panel.clone());
     s.last_url = panel.url.clone();
     s.last_username = panel.username.clone().unwrap_or_default();
-    write(&s);
+    if !write(&s) {
+        if !known {
+            delete_secret("token", &panel.id()).await;
+        }
+        return Err(crate::i18n::t("This couldn't be saved. Is this phone's storage full?").into());
+    }
+    if let Some(a) = stashed {
+        delete_secret("token-bg", &a).await;
+    }
     Ok(())
 }
 
@@ -199,32 +215,58 @@ pub async fn sync_background_copy(alerts_on: bool) {
     }
 }
 
-/// Makes [panel] the active one; the one that was active joins the others.
+/// Makes [panel] the active one; the one that was active joins the others. False: not on disk, or it
+/// isn't one of them; nothing changed.
+#[must_use]
 pub async fn activate(panel: &Panel) -> bool {
     let mut s = read();
     if !s.others.iter().any(|o| o.id() == panel.id()) {
         return false;
     }
     s.others.retain(|o| o.id() != panel.id());
-    if let Some(a) = s.active.take() {
-        delete_secret("token-bg", &a.id()).await;
-        s.others.push(a);
+    let before = s.active.take();
+    if let Some(a) = &before {
+        s.others.push(a.clone());
     }
     s.active = Some(panel.clone());
     s.last_url = panel.url.clone();
     s.last_username = panel.username.clone().unwrap_or_default();
-    write(&s);
+    if !write(&s) {
+        return false;
+    }
+    if let Some(a) = before {
+        delete_secret("token-bg", &a.id()).await;
+    }
     true
 }
 
-/// Forgets one of the other panels (its token is deleted from this phone).
-pub async fn remove_other(panel: &Panel) {
+/// Forgets one of the other panels (its token is deleted from this phone). False: not on disk, so it stays.
+#[must_use]
+pub async fn remove_other(panel: &Panel) -> bool {
     let mut s = read();
     s.others.retain(|o| o.id() != panel.id());
-    write(&s);
+    if !copies_gone(&s) || !write(&s) {
+        return false;
+    }
     delete_secret("token", &panel.id()).await;
     if !uses_address(&panel.url) {
         crate::data::trust::forget_pin(&panel.url);
+    }
+    forget_copies(&s);
+    true
+}
+
+/// Before the last panel goes: what was kept of a damaged list may still hold it. False: some of that is still there.
+fn copies_gone(s: &Stored) -> bool {
+    s.active.is_some() || !s.others.is_empty() || crate::data::kept_copies::delete(&path())
+}
+
+/// The last panel is gone: so are the copies of files that couldn't be read.
+fn forget_copies(s: &Stored) {
+    if s.active.is_none() && s.others.is_empty() {
+        for p in [path(), crate::data::snapshots::path()] {
+            p.parent().map(crate::intact::forget);
+        }
     }
 }
 
@@ -234,14 +276,21 @@ pub fn uses_address(url: &str) -> bool {
 }
 
 /// Signs out of the active panel: its token goes, the address and user name stay to fill in the form.
-pub async fn sign_out() {
+/// False: not on disk (a full phone), so still signed in.
+#[must_use]
+pub async fn sign_out() -> bool {
     let mut s = read();
-    if let Some(a) = s.active.take() {
+    let gone = s.active.take();
+    if !copies_gone(&s) || !write(&s) {
+        return false;
+    }
+    if let Some(a) = gone {
         delete_secret("token", &a.id()).await;
         delete_secret("token-bg", &a.id()).await;
     }
-    write(&s);
     set_live_token(None);
+    forget_copies(&s);
+    true
 }
 
 /// Seals or unseals every saved token to match [seal] (only while the vault is open). False when one
@@ -280,6 +329,18 @@ pub async fn apply_sealing(seal: bool) -> bool {
 mod tests {
     use super::*;
     use crate::data::fake_keyring::with;
+
+    #[test]
+    fn a_damaged_row_is_no_panel() {
+        let d = std::env::temp_dir().join(format!("craftyctrl-panels-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("panels.json");
+        std::fs::write(&p, r#"{"active":{"url":5,"mode":"API_KEY"},"others":[{"url":"https://panel.example.org","mode":"API_KEY"},7]}"#).unwrap();
+        let s = read_from(&p);
+        assert!(s.active.is_none());
+        assert_eq!(s.others.iter().map(|p| p.url.as_str()).collect::<Vec<_>>(), ["https://panel.example.org"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[tokio::test]
     async fn a_silent_keyring_is_not_signed_out() {

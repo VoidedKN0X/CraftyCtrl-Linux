@@ -4,6 +4,7 @@
 //! accepted after the warning. Redirects are only followed on the same server (and never from HTTPS to
 //! HTTP), so the token, the password and request bodies never go anywhere else.
 
+pub mod sent_on;
 pub mod dial;
 pub mod md5;
 pub mod models;
@@ -94,6 +95,9 @@ fn describe_error(code: u16, err: &str, data: Option<&str>) -> String {
 
 /// A failed connection as the app's own error.
 fn network_error(e: &reqwest::Error) -> CraftyError {
+    if let Some(said) = sent_on::message(e) {
+        return CraftyError::new(0, "SENT_ON", said);
+    }
     let mut text = String::new();
     let mut cur: Option<&dyn std::error::Error> = Some(e);
     while let Some(err) = cur {
@@ -118,8 +122,9 @@ fn network_error(e: &reqwest::Error) -> CraftyError {
 }
 
 /// Only the same server: same scheme, host and port, or HTTP to HTTPS on the same host.
-fn redirect_policy() -> reqwest::redirect::Policy {
-    reqwest::redirect::Policy::custom(|attempt| {
+/// `changes`: for everything that isn't a GET ([sent_on]).
+fn redirect_policy(changes: bool) -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(move |attempt| {
         if attempt.previous().len() > 5 {
             return attempt.error("too many redirects");
         }
@@ -127,22 +132,28 @@ fn redirect_policy() -> reqwest::redirect::Policy {
         let to = attempt.url();
         let same_host = to.host_str().map(|h| h.to_lowercase()) == first.host_str().map(|h| h.to_lowercase());
         let ok = same_host && ((to.scheme() == first.scheme() && to.port_or_known_default() == first.port_or_known_default()) || (first.scheme() == "http" && to.scheme() == "https"));
-        if ok { attempt.follow() } else { attempt.error("redirect to another server refused") }
+        if !ok {
+            return attempt.error("redirect to another server refused");
+        }
+        match sent_on::refuse(&attempt).filter(|_| changes) {
+            Some(e) => attempt.error(e),
+            None => attempt.follow(),
+        }
     })
 }
 
 /// The shared clients, per panel address and pinned certificate: (normal, downloads).
-fn http_for(base: &str, download: bool) -> reqwest::Client {
-    static CACHE: OnceLock<Mutex<HashMap<(String, String, bool), reqwest::Client>>> = OnceLock::new();
+fn http_for(base: &str, download: bool, changes: bool) -> reqwest::Client {
+    static CACHE: OnceLock<Mutex<HashMap<(String, String, bool, bool), reqwest::Client>>> = OnceLock::new();
     let pin = crate::data::trust::pin_for(base).unwrap_or_default();
-    let key = (base.to_string(), pin.clone(), download);
+    let key = (base.to_string(), pin.clone(), download, changes);
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(c) = cache.lock().unwrap().get(&key) {
         return c.clone();
     }
     let mut b = reqwest::Client::builder()
         .user_agent(concat!("CraftyCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)"))
-        .redirect(redirect_policy())
+        .redirect(redirect_policy(changes))
         .connect_timeout(Duration::from_secs(10));
     b = if download { b.read_timeout(Duration::from_secs(60)) } else { b.read_timeout(Duration::from_secs(20)).timeout(Duration::from_secs(30)) };
     b = b.use_preconfigured_tls(tls::config(Some(&pin)));
@@ -256,8 +267,8 @@ impl Api {
         self.token_now().ok().flatten()
     }
 
-    fn http(&self) -> reqwest::Client {
-        http_for(&self.base_url, false)
+    fn http(&self, changes: bool) -> reqwest::Client {
+        http_for(&self.base_url, false, changes)
     }
 
     fn url(&self, path: &str) -> R<reqwest::Url> {
@@ -295,7 +306,7 @@ impl Api {
 
     async fn call(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> R<Value> {
         let url = self.url(path)?;
-        let mut req = self.http().request(method.clone(), url);
+        let mut req = self.http(method != reqwest::Method::GET).request(method.clone(), url);
         match body {
             Some(b) => req = req.header("Content-Type", "application/json; charset=utf-8").body(serde_json::to_vec(&b).unwrap_or_default()),
             None if method != reqwest::Method::GET && method != reqwest::Method::DELETE => req = req.body(Vec::new()),
@@ -325,7 +336,7 @@ impl Api {
         let token = self.token().await?;
         let prefix = if api_prefix { "/api/v2" } else { "" };
         let Ok(url) = reqwest::Url::parse(&format!("{}{prefix}{path}", self.base_url)) else { return Ok((0, t("Invalid URL").into())) };
-        let mut req = self.http().get(url).header("Accept", "application/json");
+        let mut req = self.http(false).get(url).header("Accept", "application/json");
         if let Some(t0) = token {
             req = req.bearer_auth(t0);
         }
@@ -485,7 +496,7 @@ impl Api {
             }
             let chunk = buf[..filled].to_vec();
             let hash = hex::encode(sha2::Sha256::digest(&chunk));
-            let mut req = http_for(&self.base_url, true)
+            let mut req = http_for(&self.base_url, true, true)
                 .post(url.clone())
                 .header("Accept", "application/json")
                 .header("chunked", "true")
@@ -532,7 +543,7 @@ impl Api {
     /// Console command, without the leading slash, as one line of plain text.
     pub async fn send_command(&self, id: &str, command: &str) -> R<()> {
         let url = self.url(&format!("/servers/{id}/stdin"))?;
-        let req = self.http().post(url).header("Content-Type", "text/plain; charset=utf-8").body(one_line(command));
+        let req = self.http(true).post(url).header("Content-Type", "text/plain; charset=utf-8").body(one_line(command));
         self.send(req).await.map(|_| ())
     }
 
@@ -778,7 +789,7 @@ impl Api {
         use futures_util::StreamExt;
         use tokio::io::AsyncWriteExt;
         let token = self.token().await?;
-        let mut req = http_for(&self.base_url, true).get(url).header("Accept", "application/octet-stream, application/json");
+        let mut req = http_for(&self.base_url, true, false).get(url).header("Accept", "application/octet-stream, application/json");
         if let Some(t0) = token {
             req = req.bearer_auth(t0);
         }
@@ -847,4 +858,43 @@ pub async fn login(base: &str, username: &str, password: &str, totp: &str) -> R<
     }
     let v = Api::new(base, Token::None).post("/auth/login", Some(body)).await?;
     v.get("data").and_then(|d| d.get("token")).and_then(|x| x.as_str()).map(str::to_string).ok_or_else(|| CraftyError::new(0, "NO_TOKEN", t("Crafty didn't return a token.")))
+}
+
+#[cfg(test)]
+mod redirect_tests {
+    use super::*;
+
+    async fn send(base: &str, m: reqwest::Method) -> std::result::Result<(), String> {
+        crate::data::trust::accept_for_test(base);
+        Api::new(base, Token::None).call(m, "/old", None).await.map(|_| ()).map_err(|e| e.message)
+    }
+
+    #[tokio::test]
+    async fn a_change_that_would_go_on_as_a_get_isnt_done() {
+        use reqwest::Method;
+        for status in [301, 302, 303] {
+            for m in [Method::DELETE, Method::POST, Method::PUT, Method::PATCH] {
+                let (base, seen) = sent_on::server(status, "/new", "{}");
+                let e = send(&base, m.clone()).await.unwrap_err();
+                assert!(e.contains("(127.0.0.1), so it wasn't carried out"), "{status} {m}: {e}");
+                // Sent once, and nothing went on.
+                let seen = seen.lock().unwrap();
+                assert!(seen.len() == 1 && seen[0].ends_with("/old"), "{seen:?}");
+            }
+        }
+        // With 307 and 308 the change itself goes on, and what is only read may always go on.
+        for (status, m) in [(307, Method::DELETE), (308, Method::POST), (302, Method::GET)] {
+            let (base, seen) = sent_on::server(status, "/new", "{}");
+            send(&base, m.clone()).await.unwrap();
+            let seen = seen.lock().unwrap();
+            assert!(seen.len() == 2 && seen[1] == format!("{m} /new"), "{seen:?}");
+        }
+        // To another server never, whatever the status.
+        for status in [301, 302, 303, 307, 308] {
+            let (other, there) = sent_on::server(200, "", "{}");
+            let (base, seen) = sent_on::server(status, &format!("{other}/new"), "{}");
+            assert!(send(&base, Method::POST).await.is_err());
+            assert!(seen.lock().unwrap().len() == 1 && there.lock().unwrap().is_empty());
+        }
+    }
 }

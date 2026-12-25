@@ -111,7 +111,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             confirm(w.widget(), t("Remove this panel?"), &f("CraftyCtrl forgets its login for {panel} on this phone. The panel itself isn't touched.", &[("panel", &shown)]), t("Remove this panel"), true, move || {
                 let (w3, p4) = (w2.clone(), p3.clone());
                 rt::spawn_local(async move {
-                    rt::run(async move { session::remove_other(&p4).await }).await;
+                    if !rt::run(async move { session::remove_other(&p4).await }).await {
+                        w3.toast(t("This couldn't be saved. Is this phone's storage full?"));
+                        return;
+                    }
                     w3.pop();
                     w3.push(&page(&w3));
                 });

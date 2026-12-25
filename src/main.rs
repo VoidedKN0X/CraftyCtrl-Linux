@@ -6,7 +6,11 @@ mod api;
 mod bg;
 mod ntfyctrl;
 mod data;
+mod haptic;
 mod i18n;
+// (Shared by the Ctrl apps: not every app uses all of it.)
+#[allow(dead_code)]
+mod intact;
 mod rt;
 mod theme;
 mod ui;
@@ -44,22 +48,43 @@ pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
     if cfg!(any(test, feature = "testhooks")) { std::env::var_os(name) } else { None }
 }
 
+/// What the keyring said about the app lock.
+pub fn lock_settled(s: data::lock::Settled) {
+    use data::lock::Settled;
+    match (s, ui::window::Window::current()) {
+        (Settled::Nothing, _) => {}
+        (Settled::TurnedOn, Some(w)) => {
+            if !ui::lock::answered(&w) {
+                w.show_lock();
+            }
+        }
+        (Settled::TurnedOn, None) => data::lock::lock(),
+        (Settled::Open, Some(w)) => {
+            ui::lock::answered(&w);
+            // (The lock's file may have turned out to be damaged only now.)
+            if data::lock::lost() {
+                ui::window::tell_unreadable(w.widget());
+            }
+        }
+        (Settled::Open, None) => {}
+    }
+}
+
 fn main() -> glib::ExitCode {
     data::guard::harden_process();
     let _ = rt::rt();
+    // How the lock's file is, before anything is written.
+    data::lock::init();
     // "Forgot PIN?" that was cut off is finished before anything shows.
     data::reset::finish();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {
-        if data::lock::reconcile() {
-            gtk::glib::MainContext::default().invoke(|| {
-                match ui::window::Window::current() {
-                    Some(w) => w.show_lock(),
-                    None => data::lock::lock(),
-                }
-            });
-        }
+        let settled = data::lock::reconcile();
+        gtk::glib::MainContext::default().invoke(move || {
+            data::prefs::repair();
+            lock_settled(settled);
+        });
     });
     gio::resources_register_include!("craftyctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();

@@ -33,20 +33,23 @@ struct Form {
 pub fn switch_to(win: &Window, panel: &session::Panel) {
     let (w, p) = (win.clone(), panel.clone());
     rt::spawn_local(async move {
-        let token: Result<Option<String>, ()> = rt::run(async move {
+        let token: Result<Option<String>, &'static str> = rt::run(async move {
             // Read first: without an answer from the keyring nothing changes, and nobody is signed out.
-            let token = session::token(&p).await?;
+            let token = session::token(&p).await.map_err(|()| t("This phone's keyring didn't answer, so nothing was changed. Try again."))?;
             if !session::activate(&p).await {
-                return Ok(None);
+                return Err(t("This couldn't be saved. Is this phone's storage full?"));
             }
             session::sync_background_copy(crate::data::prefs::load().alerts_enabled).await;
             Ok(token)
         })
         .await;
-        let Ok(token) = token else {
-            crate::data::guard::ask_again();
-            w.toast(t("This phone's keyring didn't answer, so nothing was changed. Try again."));
-            return;
+        let token = match token {
+            Ok(token) => token,
+            Err(why) => {
+                crate::data::guard::ask_again();
+                w.toast(why);
+                return;
+            }
         };
         crate::data::snapshots::reset();
         match token {
@@ -56,7 +59,7 @@ pub fn switch_to(win: &Window, panel: &session::Panel) {
                 w.show_main();
             }
             None => {
-                rt::run(session::sign_out()).await;
+                let _ = rt::run(session::sign_out()).await;
                 w.show_login(Some(t("The saved login for that panel can't be read any more. Sign in again.").into()));
             }
         }
@@ -94,6 +97,11 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     title.set_xalign(0.0);
     head.append(&title);
     head.append(&label(t("Connect to your Crafty Controller panel."), &["dim-label"]));
+    if !adding {
+        if let Some(why) = crate::ui::backup_whole::why_empty(&session::path(), false) {
+            head.append(&label(why, &["error-text"]));
+        }
+    }
     col.append(&head);
 
     let g = adw::PreferencesGroup::new();

@@ -117,7 +117,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
@@ -141,16 +141,14 @@ impl Window {
     // ---------- Pages ----------
 
     pub fn start(&self) {
-        if session::active().is_none() {
-            self.show_login(None);
-            return;
-        }
         if lock::needs_unlock() {
             lock::lock();
         }
         if lock::enabled() && lock::is_locked() {
             self.show_main();
             self.show_lock();
+        } else if session::active().is_none() {
+            self.show_login(None);
         } else {
             let w = self.clone();
             rt::spawn_local(async move {
@@ -158,6 +156,7 @@ impl Window {
                 w.show_main();
             });
         }
+        tell_unreadable(self.widget());
     }
 
     /// Comes back when the keyring has answered. After two seconds without an answer the window says so
@@ -246,10 +245,10 @@ impl Window {
     pub fn sign_out(&self, reason: Option<String>) {
         let w = self.clone();
         rt::spawn_local(async move {
-            rt::run(async {
-                session::sign_out().await;
-            })
-            .await;
+            if !rt::run(session::sign_out()).await {
+                w.toast(t("Still signed in: this couldn't be saved. Is this phone's storage full?"));
+                return;
+            }
             crate::data::snapshots::reset();
             crate::bg::sync();
             w.show_login(reason);
@@ -273,4 +272,19 @@ impl Window {
         self.0.on_unlock.borrow_mut().extend(kept);
         crate::bg::sync();
     }
+}
+
+/// Says once what of the app's own files couldn't be read.
+pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
+    // Behind the app lock the note stays where it is: unlocking calls this again.
+    if win.as_ref().downcast_ref::<adw::ApplicationWindow>().is_some_and(crate::ui::cover::shown) {
+        return;
+    }
+    crate::ui::unreadable::tell(win, &[
+        (crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them.")),
+        (session::path(), t("Panels: some may be missing. Sign in to them again.")),
+        (crate::data::trust::path(), t("Confirmed certificates: CraftyCtrl may ask you about them again.")),
+        (crate::data::snapshots::path(), t("Server alerts: what the last check saw is gone, so a change since then may not be notified.")),
+        (lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again.")),
+    ]);
 }

@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
+use crate::ui::backup_whole;
 use crate::data::backup::{self, SettingsBackup};
 use crate::data::prefs::{self, ALERT_MODE_MONITOR, ALERT_MODE_PUSH};
 use crate::i18n::{f, plural, t};
@@ -109,13 +110,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
 
     // ---- Privacy and security
     let mut footer = t("CraftyCtrl has no analytics or tracking. It only talks to your own Crafty panel, plus Mojang's player lookup and Crafty's server version list when you use those.").to_string();
-    if p.app_lock && p.alerts_enabled {
+    if crate::data::lock::enabled() && p.alerts_enabled {
         footer.push(' ');
         footer.push_str(t("Server alerts are on, so they keep their own copy of your Crafty login in the keyring, to keep working while CraftyCtrl is locked. Turn off server alerts to keep it sealed with your PIN only."));
     }
     let g = group(Some(t("Privacy and security")), Some(&footer));
     let w = win.clone();
-    g.add(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening CraftyCtrl. While locked, your Crafty login stays encrypted with the PIN.")), Some("system-lock-screen-symbolic"), p.app_lock, move |on| {
+    g.add(&switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening CraftyCtrl. While locked, your Crafty login stays encrypted with the PIN.")), Some("system-lock-screen-symbolic"), crate::data::lock::enabled(), move |on| {
         let below = w.nav().visible_page();
         if on { crate::ui::lock::enable(&w) } else { crate::ui::lock::disable(&w) }
         // Drawn again when the PIN page has gone and this page is back in sight (done or cancelled).
@@ -128,7 +129,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             });
         }
     }));
-    if p.app_lock {
+    if crate::data::lock::enabled() {
         let w = win.clone();
         g.add(&nav_row(t("Change app PIN"), Some(&f("At least {n} digits, separate from your phone's PIN", &[("n", &crate::data::lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || crate::ui::lock::change(&w)));
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Checked by the phone's fingerprint reader. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), p.app_lock_fingerprint, {
@@ -316,18 +317,41 @@ fn player_alerts(win: &Window, alerts_on: bool) -> adw::PreferencesGroup {
     g
 }
 
+/// What the file is made of, each with what is said when some of it couldn't be read.
+fn made_of() -> [(std::path::PathBuf, &'static str); 1] {
+    [(crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them."))]
+}
+
+/// False, with the reason shown, while something of it can't be opened.
+fn can(win: &Window, title: &str) -> bool {
+    backup_whole::can(win.widget(), title, &made_of(), false)
+}
+
 fn backup_group(win: &Window) -> adw::PreferencesGroup {
     let g = group(Some(t("Back up and restore")), Some(t("The file holds CraftyCtrl's settings only: no login, API key, panel address, PIN or push address. Reading a file never turns off the app lock or a \"hide\" switch, and never changes alerts, certificates or plain HTTP.")));
     let w = win.clone();
     g.add(&nav_row(t("Save settings to a file"), Some(t("Refresh and alert timing, player alerts and the hide switches")), Some("document-save-symbolic"), move || {
+        if !can(&w, t("No file was written")) {
+            return;
+        }
         let w2 = w.clone();
         crate::ui::ctx::save_as(&w, "craftyctrl-settings.json", move |path| {
-            let ok = std::fs::write(path, SettingsBackup::current().to_json()).is_ok();
+            let text = SettingsBackup::current().to_json();
+            if !can(&w2, t("No file was written")) {
+                return;
+            }
+            let ok = std::fs::write(path, text).is_ok();
+            if ok && backup_whole::said_missing(w2.widget(), &made_of()) {
+                return;
+            }
             w2.toast(if ok { t("Settings saved to the file") } else { t("Couldn't write the settings file") });
         });
     }));
     let w = win.clone();
     g.add(&nav_row(t("Read settings from a file"), Some(t("Shows what would change and asks before replacing anything")), Some("document-open-symbolic"), move || {
+        if !can(&w, t("Nothing was restored")) {
+            return;
+        }
         let w2 = w.clone();
         crate::ui::ctx::open_file(&w, move |path| {
             let text = std::fs::metadata(&path).ok().filter(|m| m.len() as usize <= backup::MAX_BYTES).and_then(|_| std::fs::read_to_string(&path).ok());

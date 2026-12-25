@@ -230,12 +230,9 @@ async fn check(api: Api, player_servers: Vec<String>) -> Result<(Summary, Vec<Al
     let servers = api.servers().await?;
     let futs: Vec<_> = servers.iter().map(|s| api.stats(&s.id)).collect();
     let results: Vec<Option<ServerStats>> = crate::rt::join_limited(futs).await.into_iter().map(|r| r.ok()).collect();
-    let key = snapshots::data_key().await.ok();
-    if key.is_none() && snapshots::any_sealed() {
-        // What the last check saw can't be read now; comparing with nothing would write over it.
-        return Err(CraftyError::new(0, "KEYRING", t("This phone's keyring isn't answering.")));
-    }
-    let stored = snapshots::load(key.as_ref());
+    // Without the key, what the last check saw can't be read, and what this one sees isn't written in the open.
+    let Ok(key) = snapshots::data_key().await else { return Err(CraftyError::new(0, "KEYRING", t("This phone's keyring isn't answering."))) };
+    let stored = snapshots::load(&key);
     let mut changed = vec![];
     let mut alerts = vec![];
     let (mut running, mut players, mut confirm_soon) = (0, 0i64, false);
@@ -254,7 +251,7 @@ async fn check(api: Api, player_servers: Vec<String>) -> Result<(Summary, Vec<Al
             running += 1;
         }
         players += now.online;
-        let differs = before.as_ref().map(|(b, sealed)| *b != now || (key.is_some() && !sealed)).unwrap_or(true);
+        let differs = before.as_ref().map(|(b, sealed)| *b != now || !sealed).unwrap_or(true);
         if differs {
             changed.push((server.id.clone(), now.clone()));
         }
@@ -317,7 +314,7 @@ async fn check(api: Api, player_servers: Vec<String>) -> Result<(Summary, Vec<Al
             }
         }
     }
-    snapshots::store(key.as_ref(), changed);
+    snapshots::store(&key, changed);
     Ok((Summary { servers: servers.len(), running, players, confirm_soon }, alerts))
 }
 
@@ -410,7 +407,9 @@ fn check_now_then(event: Option<PushEvent>, done: impl FnOnce() + 'static) {
             }
             Err(e) => {
                 if !p.push_only() {
-                    status(&f("Can't reach Crafty: {error}", &[("error", &e.message)]));
+                    // (A silent keyring says nothing about the panel.)
+                    let said = if e.kind == "KEYRING" { e.message } else { f("Can't reach Crafty: {error}", &[("error", &e.message)]) };
+                    status(&said);
                 }
             }
         }
