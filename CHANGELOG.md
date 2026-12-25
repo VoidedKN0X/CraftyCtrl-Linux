@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-25)
+
+a damaged settings or panel file no longer counts as an empty one: CraftyCtrl says what it couldn't read and keeps that file. The app lock stays on when its file is damaged. A stop, delete or other change that your server sends on to another address is no longer shown as done: CraftyCtrl says that it wasn't carried out. Signing out, switching or removing a panel says so when it couldn't be saved. While the keyring doesn't answer, what the server alerts saw is no longer written unencrypted. Long-pressing anywhere on a console or log line copies it, not only on its letters. **New:** short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with a test server; nobody has felt the vibrations yet.
+
 ## v1.0.23 (2026-12-24)
 
 the app lock now covers everything of CraftyCtrl, open dialogs included. After unlocking, what was open and typed is still there.
