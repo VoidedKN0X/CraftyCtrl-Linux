@@ -225,5 +225,5 @@ fn not_after(der: &[u8]) -> Option<String> {
     let mo: i32 = rest.get(0..2)?.parse().ok()?;
     let d: i32 = rest.get(2..4)?.parse().ok()?;
     let dt = gtk::glib::DateTime::new(&gtk::glib::TimeZone::utc(), y, mo, d, 12, 0, 0.0).ok()?;
-    dt.format("%e %b %Y").ok().map(|s| s.trim().to_string())
+    Some(crate::i18n::format_date(&dt, "%e %b %Y").trim().to_string())
 }

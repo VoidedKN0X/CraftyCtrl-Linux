@@ -13,7 +13,7 @@ use crate::ui::ctrl::BackBar;
 use crate::api::CraftyError;
 use crate::i18n::{f, t};
 use crate::rt;
-use crate::ui::ctrl::{card, ctrl_label, error_banner, line_chart, progress};
+use crate::ui::ctrl::{card, ctrl_label, error_banner, line_chart, progress, text_above};
 use crate::ui::ctx::{Ctx, Loadable};
 use crate::ui::widgets::{clear, hbox, label, scrolled, vbox};
 use crate::ui::window::Window;
@@ -231,6 +231,11 @@ fn chart_card(title: &str, current: &str, values: Vec<(i64, Option<f64>)>, color
     let cur = gtk::Label::new(Some(current));
     cur.add_css_class("chart-value");
     head.append(&cur);
+    // Large text: the value below its name, both beside each other are wider than the screen then.
+    if text_above(125) {
+        head.set_orientation(gtk::Orientation::Vertical);
+        cur.set_halign(gtk::Align::Start);
+    }
     c.append(&head);
     let present: Vec<(i64, f64)> = values.into_iter().filter_map(|(x, v)| v.map(|v| (x, v))).collect();
     if present.len() >= 2 {
@@ -241,6 +246,10 @@ fn chart_card(title: &str, current: &str, values: Vec<(i64, Option<f64>)>, color
         chart.set_content_height(110);
         c.append(&chart);
         let row = hbox(18);
+        if text_above(160) {
+            row.set_orientation(gtk::Orientation::Vertical);
+            row.set_spacing(2);
+        }
         for (tpl, v) in [("min {value}", min), ("avg {value}", avg), ("max {value}", maxv)] {
             row.append(&label(&f(tpl, &[("value", &fmt(v))]), &["data", "mono"]));
         }
@@ -262,8 +271,8 @@ fn span_label(points: &[HistoryPoint]) -> Option<String> {
         return None;
     }
     let (a, b) = (points[0].time, points[points.len() - 1].time);
-    let fmt = if b - a > 86_400_000 { "%b %-d, %H:%M" } else { "%H:%M" };
-    let show = |ms: i64| glib::DateTime::from_unix_local(ms / 1000).ok().and_then(|d| d.format(fmt).ok()).map(|s| s.to_string()).unwrap_or_default();
+    let fmt = if b - a > 86_400_000 { "%-d %b, %H:%M" } else { "%H:%M" };
+    let show = |ms: i64| glib::DateTime::from_unix_local(ms / 1000).ok().map(|d| crate::i18n::format_date(&d, fmt)).unwrap_or_default();
     Some(format!("{} – {}", show(a), show(b)))
 }
 

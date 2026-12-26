@@ -197,15 +197,15 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                     rt::spawn_local(async { rt::run(crate::data::lock::disable_fingerprint()).await });
                     return;
                 }
-                let (w2, at) = (w.clone(), crate::data::lock::locks());
-                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                let w2 = w.clone();
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move |at| {
                     if crate::data::lock::locks() != at {
                         return;
                     }
                     let w = w2.clone();
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = crate::data::lock::verify_fingerprint_since(at).await && rt::run(crate::data::lock::enable_fingerprint()).await;
+                        let ok = crate::ui::lock::turn_on_fingerprint(&w, at).await;
                         if crate::data::lock::locks() != at {
                             return;
                         }
@@ -220,7 +220,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         {
             let (fp2, on) = (fp.clone(), p.app_lock_fingerprint);
             rt::spawn_local(async move {
-                if !crate::data::lock::fingerprint_available().await && !on {
+                if !crate::data::fprint::available().await && !on {
                     fp2.set_sensitive(false);
                     fp2.set_subtitle(t("Set up a fingerprint on this phone first"));
                 }

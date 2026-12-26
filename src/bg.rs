@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 
 use crate::api::models::*;
 use crate::api::{Api, CraftyError, Token};
-use crate::data::{prefs, session, snapshots};
+use crate::data::{prefs, refused, session, snapshots};
 use crate::i18n::{f, plural, t};
 use crate::rt;
 
@@ -347,9 +347,40 @@ pub fn check_now(event: Option<PushEvent>) {
     check_now_then(event, || {});
 }
 
+/// Under this name refused.rs keeps that "Crafty refuses the sign-in" was said. It doesn't stop the checks: they find out when
+/// it's over.
+fn denied_key(p: &session::Panel) -> String {
+    format!("{}|denied", p.id())
+}
+
+fn denied_said(p: &session::Panel) -> bool {
+    refused::is(&denied_key(p), &p.sign_in)
+}
+
+/// Another login is saved: that Crafty refused the one before says nothing about it.
+pub fn new_login() {
+    withdraw("denied");
+    withdraw("paused");
+}
+
+/// The saved login may go out once more; what was said stays said until a check worked again.
+pub fn window_opens() {
+    let said = session::active().filter(denied_said);
+    refused::start_anew();
+    if let Some(p) = said {
+        refused::remember(&denied_key(&p), &p.sign_in);
+    }
+}
+
 /// `check_now`, then `done` (also when there was nothing to check).
 fn check_now_then(event: Option<PushEvent>, done: impl FnOnce() + 'static) {
     if !wanted() {
+        done();
+        return;
+    }
+    // Crafty signed this phone out, maybe in a process before this one: nothing goes out until someone signs in again.
+    if session::active().is_some_and(|p| refused::is(&p.id(), &p.sign_in)) {
+        PAUSED.with(|x| x.set(true));
         done();
         return;
     }
@@ -369,13 +400,33 @@ fn check_now_then(event: Option<PushEvent>, done: impl FnOnce() + 'static) {
             if let Some(ev) = &event {
                 pre = handle_event(&api, ev).await;
             }
-            Some((check(api, p.player_alert_servers.clone()).await, pre))
+            let result = check(api, p.player_alert_servers.clone()).await;
+            if result.as_ref().is_err_and(|e| e.login_refused()) {
+                refused::remember(&panel.id(), &panel.sign_in);
+            }
+            // Said once, until a check works again.
+            let denied = match &result {
+                Err(e) if e.access_denied() && !denied_said(&panel) => Some(true),
+                Ok(_) if denied_said(&panel) => Some(false),
+                _ => None,
+            };
+            match denied {
+                Some(true) => refused::remember(&denied_key(&panel), &panel.sign_in),
+                Some(false) => refused::forget(&denied_key(&panel)),
+                None => {}
+            }
+            Some((result, pre, denied))
         })
         .await;
         CHECKING.with(|c| c.set(false));
         // Done once the notifications below are handed on.
         let _done = Finally(Some(Box::new(done)));
-        let Some((result, pre)) = result else { return };
+        let Some((result, pre, denied)) = result else { return };
+        if denied == Some(true) {
+            send("denied", t("Crafty refuses the sign-in"), Some(t("No server alerts meanwhile. Open the app to look.")), gio::NotificationPriority::High, &[]);
+        } else if denied == Some(false) {
+            withdraw("denied");
+        }
         if let Some(Alert::Server(id, title, text)) = pre {
             server_alert(&id, &title, &text);
         }
@@ -399,7 +450,7 @@ fn check_now_then(event: Option<PushEvent>, done: impl FnOnce() + 'static) {
                     status(&text);
                 }
             }
-            Err(e) if e.code == 401 => {
+            Err(e) if e.login_refused() => {
                 // Crafty signed this phone out: alerts pause until someone signs in again.
                 PAUSED.with(|x| x.set(true));
                 withdraw("monitor");
@@ -408,7 +459,7 @@ fn check_now_then(event: Option<PushEvent>, done: impl FnOnce() + 'static) {
             Err(e) => {
                 if !p.push_only() {
                     // (A silent keyring says nothing about the panel.)
-                    let said = if e.kind == "KEYRING" { e.message } else { f("Can't reach Crafty: {error}", &[("error", &e.message)]) };
+                    let said = if e.kind == "KEYRING" { e.message } else if e.access_denied() { t("Crafty refuses the sign-in").into() } else { f("Can't reach Crafty: {error}", &[("error", &e.message)]) };
                     status(&said);
                 }
             }

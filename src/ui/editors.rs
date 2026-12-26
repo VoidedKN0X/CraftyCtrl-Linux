@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::api::models::{BackupConfig, ScheduledTask, TaskAction};
 use crate::i18n::{f, t};
-use crate::ui::ctrl::ctrl_label;
+use crate::ui::ctrl::{ctrl_label, text_above};
 use crate::ui::ctx::Ctx;
 use crate::ui::files::{keep_alive, weak};
 use crate::ui::widgets::{chips, clear, hbox, label, sheet, vbox};
@@ -100,7 +100,7 @@ fn content_box() -> gtk::Box {
     c
 }
 
-/// Cancel and Save at the bottom of a sheet, with an optional Delete on the left.
+/// Cancel and Save at the bottom of a sheet, with an optional Delete on the left. Large text: below each other, Save first.
 fn buttons(c: &gtk::Box, delete: bool) -> (gtk::Button, gtk::Button, Option<gtk::Button>) {
     let row = hbox(10);
     let del = delete.then(|| {
@@ -114,8 +114,15 @@ fn buttons(c: &gtk::Box, delete: bool) -> (gtk::Button, gtk::Button, Option<gtk:
     row.append(&spacer);
     let cancel = gtk::Button::builder().label(t("Cancel")).css_classes(["flat"]).build();
     let save = gtk::Button::builder().label(t("Save")).css_classes(["suggested-action"]).build();
-    row.append(&cancel);
-    row.append(&save);
+    if text_above(125) {
+        row.set_orientation(gtk::Orientation::Vertical);
+        row.remove(&spacer);
+        row.prepend(&cancel);
+        row.prepend(&save);
+    } else {
+        row.append(&cancel);
+        row.append(&save);
+    }
     c.append(&row);
     (cancel, save, del)
 }

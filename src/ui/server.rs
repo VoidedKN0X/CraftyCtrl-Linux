@@ -569,6 +569,8 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
 
     // The six tabs on the floating tab bar.
     let stack = adw::ViewStack::new();
+    // (Each tab as wide as it needs to be, not as the widest of them.)
+    stack.set_hhomogeneous(false);
     let tabs: [(&str, &str, &str, gtk::Widget); 6] = [
         ("overview", t("Overview"), "crafty-dashboard-symbolic", overview_tab(&pg)),
         ("console", t("Console"), "utilities-terminal-symbolic", console_tab(&pg)),
@@ -812,7 +814,7 @@ fn delete_dialog(pg: &Rc<Page>) {
     let name = pg.ctx.display_name();
     let running = pg.ctx.stats.borrow().as_ref().map(|s| s.running).unwrap_or(false);
     let b = vbox(12);
-    let files = gtk::CheckButton::with_label(t("Also delete its files"));
+    let files = check(t("Also delete its files"));
     files.set_active(true);
     b.append(&files);
     let note = label(t("The server folder (world, configs, server jar) is permanently deleted."), &["dim-label", "caption"]);
@@ -969,7 +971,7 @@ fn overview_tab(pg: &Rc<Page>) -> gtk::Widget {
     };
     render();
     // The tab keeps its render; the listener and the countdown's tick hold it weakly (release.rs).
-    let render = crate::ui::release::tie(&sw, Rc::new(render) as Rc<dyn Fn()>);
+    let render = crate::ui::release::tie(&sw, gently(Rc::new(render)));
     // The countdown ticks once a second, only while one runs (no wake-ups otherwise).
     let ticking = Rc::new(Cell::new(false));
     let tick: Rc<dyn Fn()> = {
@@ -1521,7 +1523,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
         entry.connect_activate(move |e| p3.send_command(e));
     }
     {
-        let (fill, badge, bsq, err2, rs, send2, entry2, alive) = (fill.clone(), badge.clone(), badge_sq.clone(), err.clone(), render_sugg.clone(), send.clone(), entry.clone(), col.downgrade());
+        let (fill, badge, bsq, err2, rs, send2, entry2, alive) = (fill.clone(), badge.clone(), badge_sq.clone(), err.clone(), gently(render_sugg.clone()), send.clone(), entry.clone(), col.downgrade());
         let pgw = Rc::downgrade(pg);
         pg.ctx.listen(move |what| {
             let (Some(_), Some(pg)) = (alive.upgrade(), pgw.upgrade()) else { return false };
@@ -1638,7 +1640,7 @@ fn backups_tab(pg: &Rc<Page>) -> gtk::Widget {
         }
     };
     render();
-    let render = Rc::new(render);
+    let render = gently(Rc::new(render));
     {
         let (r, alive) = (render.clone(), sw.downgrade());
         pg.ctx.listen(move |what| {
@@ -1674,11 +1676,19 @@ fn backup_card(pg: &Rc<Page>, b: &BackupConfig, schedules: Vec<ScheduledTask>, l
     n.add_css_class("heading");
     n.set_xalign(0.0);
     n.set_hexpand(true);
-    n.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    // Large text: the name takes more lines, each value stands below its name and the two buttons below each other.
+    let large = text_above(125);
+    if large {
+        n.set_wrap(true);
+        n.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    } else {
+        n.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    }
     head.append(&n);
     if b.is_default {
         let d = gtk::Label::new(Some(t("Default")));
         d.add_css_class("badge");
+        d.set_valign(gtk::Align::Center);
         head.append(&d);
     }
     c.append(&head);
@@ -1686,10 +1696,16 @@ fn backup_card(pg: &Rc<Page>, b: &BackupConfig, schedules: Vec<ScheduledTask>, l
     let mut row = 0;
     for (k, v) in &b.details {
         let kl = label(k, &["dim-label", "caption"]);
-        kl.set_width_chars(14);
-        grid.attach(&kl, 0, row, 1, 1);
         let vl = label(v, &["caption"]);
         vl.set_hexpand(true);
+        if large {
+            grid.attach(&kl, 0, row, 1, 1);
+            grid.attach(&vl, 0, row + 1, 1, 1);
+            row += 2;
+            continue;
+        }
+        kl.set_width_chars(14);
+        grid.attach(&kl, 0, row, 1, 1);
         grid.attach(&vl, 1, row, 1, 1);
         row += 1;
     }
@@ -1700,7 +1716,8 @@ fn backup_card(pg: &Rc<Page>, b: &BackupConfig, schedules: Vec<ScheduledTask>, l
         if b.failed() {
             vl.add_css_class("error-text");
         }
-        grid.attach(&vl, 1, row, 1, 1);
+        let (col, line) = if large { (0, row + 1) } else { (1, row) };
+        grid.attach(&vl, col, line, 1, 1);
     }
     c.append(&grid);
     c.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -1743,7 +1760,11 @@ fn backup_card(pg: &Rc<Page>, b: &BackupConfig, schedules: Vec<ScheduledTask>, l
         c.append(&label(t("Not scheduled yet."), &["dim-label", "caption"]));
     }
     let two = hbox(8);
-    two.set_homogeneous(true);
+    if large {
+        two.set_orientation(gtk::Orientation::Vertical);
+    } else {
+        two.set_homogeneous(true);
+    }
     let (c2, bid) = (ctx.clone(), b.id.clone());
     two.append(&button(t("Add schedule"), Some("list-add-symbolic"), move |_| crate::ui::editors::task_editor(&c2, None, Some((TaskAction::Backup, bid.clone())))));
     let (c2, b2) = (ctx.clone(), b.clone());
@@ -1760,6 +1781,7 @@ fn backup_card(pg: &Rc<Page>, b: &BackupConfig, schedules: Vec<ScheduledTask>, l
     }
     rc.append(&gtk::Label::new(Some(t("Back up now"))));
     let run = gtk::Button::builder().child(&rc).sensitive(in_flight.is_none()).build();
+    crate::ui::fit::button(&run);
     let (p2, b2) = (pg.clone(), b.clone());
     run.connect_clicked(move |_| p2.run_backup(Some(b2.clone())));
     c.append(&run);
@@ -1777,11 +1799,12 @@ fn restore_dialog(pg: &Rc<Page>, config: &BackupConfig) {
     // Save the picked archive on the phone instead of restoring it (Crafty 4.4+).
     let download = gtk::Button::new();
     download.set_child(Some(&adw::ButtonContent::builder().icon_name("folder-download-symbolic").label(t("Download the picked backup to this phone")).build()));
+    crate::ui::fit::button(&download);
     download.add_css_class("flat");
     download.set_visible(config.id.is_some());
     download.set_sensitive(false);
     b.append(&download);
-    let in_place = gtk::CheckButton::with_label(t("Restore in place"));
+    let in_place = check(t("Restore in place"));
     in_place.set_active(true);
     b.append(&in_place);
     let ip_note = label(t("Backup files overwrite the current ones; files not in the backup stay."), &["dim-label", "caption"]);
@@ -1836,7 +1859,7 @@ fn restore_dialog(pg: &Rc<Page>, config: &BackupConfig) {
             lb.append(&label(t("Pick a backup"), &["heading"]));
             let mut first: Option<gtk::CheckButton> = None;
             for fname in files.into_iter().take(30) {
-                let r = gtk::CheckButton::with_label(&fname);
+                let r = check(&fname);
                 if let Some(fb) = &first {
                     r.set_group(Some(fb));
                 } else {
@@ -1973,7 +1996,7 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
         }
     };
     render();
-    let render = Rc::new(render);
+    let render = gently(Rc::new(render));
     {
         let (r, alive) = (render.clone(), sw.downgrade());
         pg.ctx.listen(move |what| {

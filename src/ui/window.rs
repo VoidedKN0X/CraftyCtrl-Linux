@@ -36,6 +36,7 @@ impl Window {
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("CraftyCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
         crate::ui::cover::install(&win, &toasts);
+        crate::ui::widgets::watch_press(&win);
         crate::rt::watch_touch(&win);
         crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|w| {
@@ -207,7 +208,7 @@ impl Window {
     /// The sign-in form (nobody signed in).
     pub fn show_login(&self, message: Option<String>) {
         self.0.on_unlock.borrow_mut().clear();
-        self.0.nav.replace(&[crate::ui::login::page(self, false, message)]);
+        self.0.nav.replace(&[crate::ui::login::page(self, crate::ui::login::For::First, message)]);
     }
 
     /// The Servers and Host tabs.

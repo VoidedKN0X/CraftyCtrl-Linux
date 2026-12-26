@@ -1,4 +1,7 @@
 {
+"Sign in again": "Meld je opnieuw aan",
+"Crafty refuses the sign-in": "Crafty weigert de aanmelding",
+"No server alerts meanwhile. Open the app to look.": "Intussen geen servermeldingen. Open de app om te kijken.",
 "Backup running: {percent}%": "Back-up loopt: {percent}%",
 "Black": "Zwart",
 "Can't reach the ntfy server ({reason}). CraftyCtrl keeps trying; the background checks keep running.": "Kan de ntfy-server niet bereiken ({reason}). CraftyCtrl blijft het proberen; de controles op de achtergrond lopen door.",
@@ -67,5 +70,6 @@
 "What you saved before can't be opened right now. Nothing was deleted. Close the app and open it again.": "Wat je eerder had opgeslagen kan nu niet geopend worden. Er is niets verwijderd. Sluit de app en open hem weer.",
 "They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ze zijn versleuteld, en de sleutelbos van deze telefoon antwoordt niet. Ze komen terug zodra die antwoordt. Er is niets verwijderd.",
 "Crafty didn't answer, so it isn't known whether this was carried out. Check first before you do it again.": "Crafty antwoordde niet, dus het is niet zeker of dit is uitgevoerd. Kijk het eerst na voor je het opnieuw doet.",
-"Crafty didn't confirm that the file arrived, so this isn't known. Look in the folder before you upload it again.": "Crafty bevestigde niet dat het bestand is aangekomen, dus dat is niet zeker. Kijk in de map voor je het opnieuw uploadt."
+"Crafty didn't confirm that the file arrived, so this isn't known. Look in the folder before you upload it again.": "Crafty bevestigde niet dat het bestand is aangekomen, dus dat is niet zeker. Kijk in de map voor je het opnieuw uploadt.",
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan."
 }

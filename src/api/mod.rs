@@ -40,6 +40,15 @@ impl CraftyError {
     pub fn new(code: u16, kind: &str, message: impl Into<String>) -> Self {
         Self { code, kind: kind.into(), message: message.into() }
     }
+    /// Crafty itself refused the login (a 401 of a proxy or VPN page in between has our own "HTTP_401").
+    pub fn login_refused(&self) -> bool {
+        self.code == 401 && !self.kind.starts_with("HTTP_")
+    }
+    /// Crafty's 403 for an expired or invalid token, a disabled account and a failed check of the token alike. (A missing right
+    /// is NOT_AUTHORIZED.) It may be over again, so the login stays.
+    pub fn access_denied(&self) -> bool {
+        self.code == 403 && self.kind == "ACCESS_DENIED"
+    }
     pub fn is_cert(&self) -> bool {
         self.kind == "CERT" || self.kind == "CERT_CHANGED"
     }
@@ -62,6 +71,16 @@ pub enum Token {
 pub struct Api {
     pub base_url: String,
     token: Token,
+}
+
+/// What an answer with an error is, and whether Crafty itself refused the login: a 401 counts only in Crafty's own form.
+fn error_of(code: u16, o: Option<&Obj>, detail: Option<&str>) -> CraftyError {
+    let own = o.filter(|o| s(o, "status").as_deref() == Some("error")).and_then(|o| s(o, "error")).filter(|e| !e.is_empty());
+    if code == 401 && own.is_none() {
+        return CraftyError::new(code, "HTTP_401", t("Got a response that isn't from Crafty. Check the panel address."));
+    }
+    let err = o.and_then(|o| s(o, "error")).unwrap_or_else(|| format!("HTTP_{code}"));
+    CraftyError::new(code, &err, describe_error(code, &err, detail))
 }
 
 const CERT_CHANGED: &str = "craftyctrl-pinned-certificate-changed";
@@ -292,10 +311,12 @@ impl Api {
         reqwest::Url::parse(&format!("{}/api/v2{path}", self.base_url)).map_err(|_| CraftyError::new(0, "BAD_URL", t("That panel address isn't a valid URL.")))
     }
 
-    fn unauthorized(&self) {
-        if matches!(self.token, Token::Live) {
+    /// The window signs out when Crafty itself refused the login it uses.
+    fn noted(&self, e: CraftyError) -> CraftyError {
+        if e.login_refused() && matches!(self.token, Token::Live) {
             crate::data::session::report_unauthorized();
         }
+        e
     }
 
     async fn send(&self, req: reqwest::RequestBuilder, change: bool) -> R<Value> {
@@ -311,13 +332,9 @@ impl Api {
         let root: Option<Value> = serde_json::from_str(&text).ok();
         let status_error = root.as_ref().and_then(|r| r.get("status")).and_then(|s| s.as_str()) == Some("error");
         if !(200..300).contains(&code) || status_error {
-            if code == 401 {
-                self.unauthorized();
-            }
             let o = root.as_ref().and_then(|r| r.as_object());
-            let err = o.and_then(|o| s(o, "error")).unwrap_or_else(|| format!("HTTP_{code}"));
             let data = o.and_then(|o| s(o, "error_data"));
-            return Err(CraftyError::new(code, &err, describe_error(code, &err, data.as_deref())));
+            return Err(self.noted(error_of(code, o, data.as_deref())));
         }
         root.ok_or_else(|| CraftyError::new(code, "BAD_RESPONSE", t("Got a response that isn't from Crafty. Check the panel address.")))
     }
@@ -552,12 +569,8 @@ impl Api {
             let o: Option<Value> = serde_json::from_str(&text).ok();
             let o = o.as_ref().and_then(|v| v.as_object());
             if !(200..300).contains(&code) || o.and_then(|o| s(o, "status")).as_deref() == Some("error") {
-                if code == 401 {
-                    self.unauthorized();
-                }
-                let err = o.and_then(|o| s(o, "error")).unwrap_or_else(|| format!("HTTP_{code}"));
                 let detail = o.and_then(|o| s(o, "error_data")).or_else(|| text.lines().map(str::trim).filter(|l| !l.is_empty()).last().map(|l| l.chars().take(160).collect()));
-                return Err(CraftyError::new(code, &err, describe_error(code, &err, detail.as_deref())));
+                return Err(self.noted(error_of(code, o, detail.as_deref())));
             }
             // Crafty says "partial" for each piece, and "completed" once it has put the file together. Anything else (a
             // web page of something in between, for example) doesn't say that it's there.
@@ -636,8 +649,8 @@ impl Api {
                 } else if body.contains("DoesNotExist") {
                     works = true;
                 } else if code == 401 {
-                    self.unauthorized();
-                    return Err(CraftyError::new(401, "HTTP_401", t("Not signed in, or the session expired.")));
+                    let o: Option<Value> = serde_json::from_str(&body).ok();
+                    return Err(self.noted(error_of(code, o.as_ref().and_then(|v| v.as_object()), None)));
                 }
             }
             start += BATCH;
@@ -837,11 +850,7 @@ impl Api {
             let text = resp.text().await.unwrap_or_default();
             let o: Option<Value> = serde_json::from_str(&text).ok();
             let o = o.as_ref().and_then(|v| v.as_object());
-            if code == 401 {
-                self.unauthorized();
-            }
-            let err = o.and_then(|o| s(o, "error")).unwrap_or_else(|| format!("HTTP_{code}"));
-            return Err(CraftyError::new(code, &err, describe_error(code, &err, o.and_then(|o| s(o, "error_data")).as_deref())));
+            return Err(self.noted(error_of(code, o, o.and_then(|o| s(o, "error_data")).as_deref())));
         }
         let tmp = dest.with_extension("part-craftyctrl");
         let result: R<()> = async {
@@ -895,6 +904,29 @@ pub async fn login(base: &str, username: &str, password: &str, totp: &str) -> R<
     }
     let v = Api::new(base, Token::None).post("/auth/login", Some(body)).await?;
     v.get("data").and_then(|d| d.get("token")).and_then(|x| x.as_str()).map(str::to_string).ok_or_else(|| CraftyError::new(0, "NO_TOKEN", t("Crafty didn't return a token.")))
+}
+
+#[cfg(test)]
+mod refusal_tests {
+    use super::*;
+
+    #[test]
+    fn only_craftys_own_no_counts() {
+        let refused = |code: u16, body: &str| {
+            let root: Option<Value> = serde_json::from_str(body).ok();
+            error_of(code, root.as_ref().and_then(|v| v.as_object()), None).login_refused()
+        };
+        assert!(refused(401, r#"{"status":"error","error":"NOT_AUTHENTICATED"}"#));
+        // A web page of a proxy or VPN, nothing, another program's JSON, a refusal of something else.
+        for (code, body) in [(401, "<html>Sign in</html>"), (401, ""), (401, r#"{"error":"login_required"}"#), (401, r#"{"status":"error"}"#), (403, r#"{"status":"error","error":"NOT_AUTHORIZED"}"#), (500, "")] {
+            assert!(!refused(code, body), "{code} {body}");
+        }
+        assert_eq!(error_of(401, None, None).kind, "HTTP_401");
+        // Crafty 4.2 to today say an expired token like this; a missing right is something else.
+        let of = |body: &str| error_of(403, serde_json::from_str::<Value>(body).ok().as_ref().and_then(|v| v.as_object()), None);
+        assert!(of(r#"{"status":"error","error":"ACCESS_DENIED","info":"You were denied access to the requested resource"}"#).access_denied());
+        assert!(!of(r#"{"status":"error","error":"NOT_AUTHORIZED"}"#).access_denied() && !of("<html></html>").access_denied());
+    }
 }
 
 #[cfg(test)]

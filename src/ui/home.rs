@@ -31,6 +31,8 @@ struct State {
     rows: RefCell<Vec<Row>>,
     loading: Cell<bool>,
     error: RefCell<Option<String>>,
+    /// Crafty refuses the login itself.
+    denied: Cell<bool>,
     host: RefCell<Option<HostStats>>,
     host_error: RefCell<Option<String>>,
     host_denied: Cell<bool>,
@@ -109,6 +111,7 @@ impl State {
                     };
                     me.set_rows(list);
                     me.error.replace(None);
+                    me.denied.set(false);
                     me.loading.set(false);
                     me.rerender();
                     if !missing.is_empty() {
@@ -129,7 +132,10 @@ impl State {
                         me.set_rows(rows);
                     }
                 }
-                Err(e) => me.error.replace(Some(e.message)).map(|_| ()).unwrap_or(()),
+                Err(e) => {
+                    me.denied.set(e.access_denied());
+                    me.error.replace(Some(e.message));
+                }
             }
             me.loading.set(false);
             me.refreshing.set(false);
@@ -265,6 +271,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         rows: RefCell::new(vec![]),
         loading: Cell::new(true),
         error: RefCell::new(None),
+        denied: Cell::new(false),
         host: RefCell::new(None),
         host_error: RefCell::new(None),
         host_denied: Cell::new(false),
@@ -283,6 +290,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         });
     }
     let stack = adw::ViewStack::new();
+    // (Each tab as wide as it needs to be, not as the widest of them.)
+    stack.set_hhomogeneous(false);
     let servers = servers_tab(&st);
     servers.add_css_class("tab-content");
     stack.add_titled_with_icon(&servers, Some("servers"), t("Servers"), "crafty-servers-symbolic");
@@ -417,6 +426,11 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
     let running = gtk::Label::new(None);
     running.add_css_class("status-text");
     running.add_css_class("dim-label");
+    // (Large text: two lines, rather than a page wider than the screen.)
+    running.set_wrap(true);
+    running.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    running.set_xalign(1.0);
+    running.set_justify(gtk::Justification::Right);
     head.append(&running);
     above.append(&head);
     let me = Rc::downgrade(st);
@@ -424,7 +438,8 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         let Some(st) = me.upgrade() else { return };
         let list = st.rows.borrow().clone();
         let err = st.error.borrow().clone();
-        hd.label.set_label(&(if err.is_some() && list.is_empty() { t("Panel · unreachable") } else { t("Panel · online") }));
+        // (A refusal is an answer: the panel is there.)
+        hd.label.set_label(&(if err.is_some() && list.is_empty() && !st.denied.get() { t("Panel · unreachable") } else { t("Panel · online") }));
         let mut sub = vec![host.clone()];
         if not_encrypted {
             sub.push(t("Not encrypted (HTTP)").into());
@@ -445,7 +460,23 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         }
         if let (Some(e), true) = (&err, list.is_empty()) {
             let s2 = st.clone();
-            body.append(&empty_state("network-offline-symbolic", t("Can't reach Crafty"), e, Some((t("Retry"), Rc::new(move || s2.refresh(true))))));
+            let denied = st.denied.get();
+            let state = empty_state("network-offline-symbolic", if denied { t("Crafty refuses the sign-in") } else { t("Can't reach Crafty") }, e, Some((t("Retry"), Rc::new(move || s2.refresh(true)))));
+            // As tall as its text: it scrolls by itself otherwise, and at large text its last button was out of sight.
+            if let Some(inner) = state.first_child().and_downcast::<gtk::ScrolledWindow>() {
+                inner.set_vscrollbar_policy(gtk::PolicyType::Never);
+            }
+            if denied {
+                // Inside the state, under "Retry": below it the two lay over each other at large text.
+                let both = vbox(10);
+                if let Some(retry) = state.child() {
+                    state.set_child(gtk::Widget::NONE);
+                    both.append(&retry);
+                }
+                both.append(&sign_in_again(&st.win));
+                state.set_child(Some(&both));
+            }
+            body.append(&state);
             rows.borrow_mut().clear();
             return;
         }
@@ -463,10 +494,14 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             body.append(&list_box);
         }
         overview(&st, &hero, &figures);
-        problem.show(err.clone().unwrap_or_default(), |b| {
+        let denied = st.denied.get();
+        problem.show(format!("{denied} {}", err.as_deref().unwrap_or("")), |b| {
             if let Some(e) = &err {
                 let s2 = st.clone();
                 b.append(&error_banner(e, Some(Rc::new(move || s2.refresh(true)))));
+                if denied {
+                    b.append(&sign_in_again(&st.win));
+                }
             }
         });
         running.set_label(&f("{running} / {total} running", &[("running", &st.running()), ("total", &list.len())]).to_uppercase());
@@ -500,7 +535,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
 /// Renders a tab now, after every answer while it is on screen, and when it comes back on screen.
 fn render_when_seen(st: &Rc<State>, sw: &gtk::ScrolledWindow, render: impl Fn() + 'static) {
     render();
-    let render = Rc::new(render);
+    let render = gently(Rc::new(render));
     let (r, weak) = (render.clone(), sw.downgrade());
     st.render.borrow_mut().push(Box::new(move || {
         if weak.upgrade().is_some_and(|w| w.is_mapped()) {

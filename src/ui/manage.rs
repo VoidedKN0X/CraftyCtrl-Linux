@@ -306,13 +306,28 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     let bar = gtk::ActionBar::new();
     let bar_label = label("", &[]);
     bar_label.set_hexpand(true);
-    bar.pack_start(&bar_label);
     let save = gtk::Button::with_label(t("Save"));
     save.add_css_class("suggested-action");
     let discard = gtk::Button::with_label(t("Discard"));
     discard.add_css_class("flat");
-    bar.pack_end(&save);
-    bar.pack_end(&discard);
+    // Large text: the buttons below the text, and very large, below each other too (two of them are wider than the screen then).
+    let (bar_row, buttons) = (hbox(6), hbox(6));
+    if text_above(105) {
+        bar_row.set_orientation(gtk::Orientation::Vertical);
+    }
+    if text_above(160) {
+        buttons.set_orientation(gtk::Orientation::Vertical);
+    }
+    bar_label.set_wrap(true);
+    bar_label.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+    bar_row.set_hexpand(true);
+    buttons.set_halign(gtk::Align::End);
+    buttons.set_valign(gtk::Align::Center);
+    buttons.append(&discard);
+    buttons.append(&save);
+    bar_row.append(&bar_label);
+    bar_row.append(&buttons);
+    bar.pack_start(&bar_row);
     bar.set_revealed(false);
     content.append(&bar);
 

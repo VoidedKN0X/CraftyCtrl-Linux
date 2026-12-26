@@ -23,6 +23,8 @@ pub struct Panel {
     /// API_KEY or PASSWORD.
     pub mode: String,
     pub username: Option<String>,
+    /// A new random number with every login that is saved: what a refusal is kept for (refused.rs). Nothing of the token.
+    pub sign_in: String,
 }
 
 impl Panel {
@@ -250,6 +252,8 @@ pub async fn remove_other(panel: &Panel) -> bool {
         return false;
     }
     delete_secret("token", &panel.id()).await;
+    super::refused::forget(&panel.id());
+    super::refused::forget(&format!("{}|denied", panel.id()));
     if !uses_address(&panel.url) {
         crate::data::trust::forget_pin(&panel.url);
     }
@@ -288,6 +292,8 @@ pub async fn sign_out() -> bool {
     if let Some(a) = gone {
         delete_secret("token", &a.id()).await;
         delete_secret("token-bg", &a.id()).await;
+        super::refused::forget(&a.id());
+        super::refused::forget(&format!("{}|denied", a.id()));
     }
     set_live_token(None);
     forget_copies(&s);

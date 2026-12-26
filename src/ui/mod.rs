@@ -10,6 +10,7 @@ pub mod ctrl;
 pub mod ctx;
 pub mod editors;
 pub mod files;
+pub mod fit;
 pub mod home;
 pub mod live;
 pub mod cover;

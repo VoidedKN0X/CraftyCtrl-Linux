@@ -25,7 +25,7 @@ pub fn open_named(w: &Window, name: &str) {
         ("roles", _, _) => w.push(&crate::ui::panel::roles_page(w)),
         ("audit", _, _) => w.push(&crate::ui::panel::audit_page(w)),
         ("create", _, _) => crate::ui::create::open(w),
-        ("add", _, _) => w.push(&crate::ui::login::page(w, true, None)),
+        ("add", _, _) => w.push(&crate::ui::login::page(w, crate::ui::login::For::Adding, None)),
         ("lockon", _, _) => crate::ui::lock::enable(w),
         ("lockoff", _, _) => crate::ui::lock::disable(w),
         ("server", Some(id), _) => crate::ui::server::open(w, id, ""),
@@ -125,7 +125,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         g.add(&r);
     }
     let w = win.clone();
-    g.add(&nav_row(t("Add a panel"), Some(t("Sign in to another Crafty panel, or to this one as another user")), Some("list-add-symbolic"), move || w.push(&crate::ui::login::page(&w, true, None))));
+    g.add(&nav_row(t("Add a panel"), Some(t("Sign in to another Crafty panel, or to this one as another user")), Some("list-add-symbolic"), move || w.push(&crate::ui::login::page(&w, crate::ui::login::For::Adding, None))));
     col.append(&g);
 
     let g = group(None, None);

@@ -102,10 +102,12 @@ fn editor_buttons(save_text: &str, delete_text: Option<&str>) -> (gtk::Box, gtk:
     let b = vbox(8);
     b.set_margin_top(4);
     let save = gtk::Button::builder().label(save_text).css_classes(["pill", "suggested-action", "big-button"]).build();
+    crate::ui::fit::button(&save);
     b.append(&save);
     let del = delete_text.map(|d| {
         let c = adw::ButtonContent::builder().label(d).icon_name("user-trash-symbolic").build();
         let btn = gtk::Button::builder().child(&c).css_classes(["flat", "danger-text"]).build();
+        crate::ui::fit::button(&btn);
         b.append(&btn);
         btn
     });

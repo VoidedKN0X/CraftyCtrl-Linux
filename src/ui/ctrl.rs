@@ -331,6 +331,20 @@ impl Ring {
         }
         self.unit.set_label(unit.unwrap_or(""));
         self.unit.set_visible(unit.is_some());
+        // (Large text: the ring stays as big as it is.)
+        inside(&[&self.number, &self.unit], RING_SIZE - 72);
+    }
+}
+
+/// Labels in a place that doesn't grow with the text (in a ring): together no wider than `room`.
+fn inside(labels: &[&gtk::Label], room: i32) {
+    let width = |l: &&gtk::Label| l.measure(gtk::Orientation::Horizontal, -1).1;
+    labels.iter().for_each(|l| l.set_attributes(None));
+    let all: i32 = labels.iter().filter(|l| l.is_visible()).map(width).sum();
+    if all > room {
+        let small = gtk::pango::AttrList::new();
+        small.insert(gtk::pango::AttrFloat::new_scale(room as f64 / all as f64 * 0.97));
+        labels.iter().for_each(|l| l.set_attributes(Some(&small)));
     }
 }
 
@@ -698,6 +712,11 @@ pub fn error_banner(text: &str, retry: Option<Rc<dyn Fn()>>) -> gtk::Box {
     b
 }
 
+/// Text larger than `percent` of the normal size (the phone's setting).
+pub fn text_above(percent: i32) -> bool {
+    gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * percent / 100
+}
+
 /// An empty or error state in the middle of a tab: icon, title, text and an optional button.
 pub fn empty_state(icon: &str, title: &str, body: &str, action: Option<(&str, Rc<dyn Fn()>)>) -> adw::StatusPage {
     let p = adw::StatusPage::builder().icon_name(icon).title(title).description(glib::markup_escape_text(body)).build();
@@ -711,6 +730,14 @@ pub fn empty_state(icon: &str, title: &str, body: &str, action: Option<(&str, Rc
         p.set_child(Some(&b));
     }
     p
+}
+
+/// Under the message that Crafty refuses the saved login: to put another one in its place.
+pub fn sign_in_again(win: &Window) -> gtk::Button {
+    let w = win.clone();
+    let b = flat(t("Sign in again"), move |_| w.push(&crate::ui::login::page(&w, crate::ui::login::For::Again, None)));
+    b.set_halign(gtk::Align::Center);
+    b
 }
 
 /// Runs [f] every [ms] while [widget] is on screen and the window is shown; stops when the widget is gone.

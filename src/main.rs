@@ -76,6 +76,7 @@ fn main() -> glib::ExitCode {
     let _ = rt::rt();
     // How the lock's file is, before anything is written.
     data::lock::init();
+    data::refused::keep_in(gtk::glib::user_data_dir().join("craftyctrl/refused"));
     // "Forgot PIN?" that was cut off is finished before anything shows.
     data::reset::finish();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
@@ -145,6 +146,8 @@ fn activate(app: &adw::Application, show: bool) {
         // Background only: no window until CraftyCtrl is opened.
         return;
     }
+    // (The saved login may go out once more.)
+    bg::window_opens();
     let win = ui::window::Window::new(app);
     win.present();
     win.start();

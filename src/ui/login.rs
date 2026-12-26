@@ -17,6 +17,17 @@ use crate::ui::ctrl::*;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
+/// Why the form is shown.
+#[derive(Clone, Copy, PartialEq)]
+pub enum For {
+    /// Nobody is signed in.
+    First,
+    /// Another panel, next to the one that's signed in.
+    Adding,
+    /// Crafty refuses the saved login. It stays until another one works.
+    Again,
+}
+
 struct Form {
     url: adw::EntryRow,
     api_key: adw::PasswordEntryRow,
@@ -80,7 +91,9 @@ pub fn waiting() -> adw::NavigationPage {
     adw::NavigationPage::builder().title("CraftyCtrl").child(&tv).build()
 }
 
-pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::NavigationPage {
+pub fn page(win: &Window, why: For, message: Option<String>) -> adw::NavigationPage {
+    let adding = why == For::Adding;
+    let before = session::active().filter(|_| why == For::Again);
     let col = vbox(16);
     col.set_margin_start(24);
     col.set_margin_end(24);
@@ -97,7 +110,7 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     title.set_xalign(0.0);
     head.append(&title);
     head.append(&label(t("Connect to your Crafty Controller panel."), &["dim-label"]));
-    if !adding {
+    if why == For::First {
         if let Some(why) = crate::ui::backup_whole::why_empty(&session::path(), false) {
             head.append(&label(why, &["error-text"]));
         }
@@ -105,7 +118,7 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     col.append(&head);
 
     let g = adw::PreferencesGroup::new();
-    let url = adw::EntryRow::builder().title(t("Panel address")).text(if adding { String::new() } else { session::last_url() }).build();
+    let url = adw::EntryRow::builder().title(t("Panel address")).text(before.as_ref().map_or_else(|| if adding { String::new() } else { session::last_url() }, |p| p.url.clone())).build();
     url.set_input_purpose(gtk::InputPurpose::Url);
     url.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     g.add(&url);
@@ -123,6 +136,9 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     let b_pw = gtk::ToggleButton::with_label(t("Password"));
     b_pw.set_group(Some(&b_key));
     b_key.set_active(true);
+    // (Large text: two lines, rather than a page wider than the screen.)
+    crate::ui::fit::button(b_key.upcast_ref());
+    crate::ui::fit::button(b_pw.upcast_ref());
     seg.append(&b_key);
     seg.append(&b_pw);
     col.append(&seg);
@@ -201,7 +217,7 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     }
     let submit: Rc<dyn Fn()> = {
         let (form, w, eb) = (form.clone(), win.clone(), err_box.clone());
-        Rc::new(move || submit(&w, &form, &eb, adding))
+        Rc::new(move || submit(&w, &form, &eb))
     };
     {
         let s = submit.clone();
@@ -223,7 +239,10 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
         }
     }
 
-    if adding {
+    if before.is_some_and(|p| p.mode == session::PASSWORD) {
+        b_pw.set_active(true);
+    }
+    if why != For::First {
         let w = win.clone();
         col.append(&flat(t("Cancel"), move |_| w.pop()));
     } else {
@@ -240,11 +259,10 @@ pub fn page(win: &Window, adding: bool, message: Option<String>) -> adw::Navigat
     }
     let clamp = adw::Clamp::builder().maximum_size(520).child(&col).build();
     let sw = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build();
-    if adding {
-        let (p, _) = sub_page(t("Add a panel"), None, &sw);
-        p
-    } else {
-        adw::NavigationPage::builder().title("CraftyCtrl").child(&sw).build()
+    match why {
+        For::First => adw::NavigationPage::builder().title("CraftyCtrl").child(&sw).build(),
+        For::Adding => sub_page(t("Add a panel"), None, &sw).0,
+        For::Again => sub_page(t("Sign in again"), None, &sw).0,
     }
 }
 
@@ -253,7 +271,7 @@ fn show_error(form: &Form, eb: &gtk::Box, text: &str) {
     eb.set_visible(!text.is_empty());
 }
 
-fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
+fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box) {
     if *form.busy.borrow() || !form.button.is_sensitive() {
         return;
     }
@@ -263,7 +281,7 @@ fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
         let (w, form2, eb2, b2) = (win.clone(), form.clone(), eb.clone(), base.clone());
         confirm(win.widget(), t("Use an unencrypted connection?"), &f("{address} uses plain HTTP. CraftyCtrl can connect to it, but then your API key or password, your login token, the console and everything else are sent unencrypted, and anyone on the network can read them. That's fine on your home network or over a VPN, but risky anywhere else. Use https:// if you can.", &[("address", &base)]), t("Use HTTP"), true, move || {
             trust::accept_cleartext(&b2);
-            submit(&w, &form2, &eb2, adding);
+            submit(&w, &form2, &eb2);
         });
         return;
     }
@@ -294,7 +312,7 @@ fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
         };
         match result {
             Ok(token) => {
-                let panel = session::Panel { url: base.clone(), mode: if password_mode { session::PASSWORD.into() } else { session::API_KEY.into() }, username: password_mode.then(|| username.clone()) };
+                let panel = session::Panel { url: base.clone(), mode: if password_mode { session::PASSWORD.into() } else { session::API_KEY.into() }, username: password_mode.then(|| username.clone()), sign_in: session::random_uuid() };
                 let had_other = session::active().map(|a| a.id() != panel.id()).unwrap_or(false);
                 let (p2, tok2) = (panel.clone(), token.clone());
                 let saved = rt::run(async move {
@@ -310,6 +328,7 @@ fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
                             crate::data::snapshots::reset();
                         }
                         session::set_live_token(Some(token));
+                        crate::bg::new_login();
                         crate::bg::sync();
                         w.show_main();
                     }
@@ -318,7 +337,7 @@ fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
             }
             Err(e) => {
                 done(&form);
-                let msg = if (e.code == 401 || e.code == 403) && !password_mode { t("Crafty rejected that API key.").to_string() } else { e.message.clone() };
+                let msg = if (e.login_refused() || e.code == 403) && !password_mode { t("Crafty rejected that API key.").to_string() } else { e.message.clone() };
                 show_error(&form, &eb, &msg);
                 // A certificate the phone doesn't trust: read it without sending anything, and let the user
                 // confirm it by its fingerprint.
@@ -327,7 +346,7 @@ fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
                         let (host, port) = (u.host_str().unwrap_or("").to_string(), u.port_or_known_default().unwrap_or(443));
                         let info = rt::run(async move { crate::api::tls::fetch_leaf(&host, port).await }).await;
                         if let Some(info) = info {
-                            cert_dialog(&w, &form, &eb, &base, info, adding);
+                            cert_dialog(&w, &form, &eb, &base, info);
                         }
                     }
                 }
@@ -336,7 +355,7 @@ fn submit(win: &Window, form: &Rc<Form>, eb: &gtk::Box, adding: bool) {
     });
 }
 
-fn cert_dialog(win: &Window, form: &Rc<Form>, eb: &gtk::Box, base: &str, info: crate::api::tls::CertInfo, adding: bool) {
+fn cert_dialog(win: &Window, form: &Rc<Form>, eb: &gtk::Box, base: &str, info: crate::api::tls::CertInfo) {
     let old = trust::pin_for(base);
     let replaces = old.map(|o| !o.eq_ignore_ascii_case(&info.fingerprint)).unwrap_or(false);
     let b = vbox(10);
@@ -361,7 +380,7 @@ fn cert_dialog(win: &Window, form: &Rc<Form>, eb: &gtk::Box, base: &str, info: c
             return;
         }
         trust::accept_pin(&base, &info.fingerprint);
-        submit(&w, &form, &eb, adding);
+        submit(&w, &form, &eb);
     });
     d.present(Some(win.widget()));
     auto_respond_named(&d, "trust");
