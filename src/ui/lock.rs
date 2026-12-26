@@ -495,6 +495,9 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
 }
 
 pub fn enable(win: &Window) {
+    if lock::enabled() {
+        return;
+    }
     flow_page(win, t("Choose an app PIN"), f("At least {n} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in CraftyCtrl.", &[("n", &PIN_MIN)]), false, false, Rc::new(|pin| Box::pin(async move { rt::run(lock::set_up(pin)).await })));
 }
 
