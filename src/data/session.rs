@@ -174,6 +174,7 @@ pub async fn background_token() -> Option<String> {
 /// Signs [panel] in with [token]. A panel that was waiting with the others is replaced; when another panel
 /// was on screen, it joins the others ([stash]).
 pub async fn save(panel: &Panel, token: &str, stash: bool) -> Result<(), String> {
+    let _one = SEALING.lock().await;
     let Some(value) = wrap(token) else { return Err(crate::i18n::t("Unlock CraftyCtrl first").into()) };
     let mut s = read();
     let known = s.active.iter().chain(&s.others).any(|p| p.id() == panel.id());
@@ -293,11 +294,31 @@ pub async fn sign_out() -> bool {
     true
 }
 
+/// One at a time: sealing the saved tokens, turning the lock on or off, and saving a new one.
+pub static SEALING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// After an unlock: a token that is saved without the lock is sealed again (the lock came on while it was being
+/// turned off, or the keyring didn't answer when it was turned on).
+pub async fn seal_again() -> bool {
+    let _one = SEALING.lock().await;
+    !crate::data::lock::enabled() || apply_sealing(true).await
+}
+
 /// Seals or unseals every saved token to match [seal] (only while the vault is open). False when one
 /// of them couldn't be read or written: that one is still as it was, so the lock must not go.
 #[must_use]
 pub async fn apply_sealing(seal: bool) -> bool {
     let s = read();
+    let all = apply_to(&s, seal).await;
+    // (Signed out meanwhile: it doesn't come back.)
+    let now = read();
+    for p in s.active.iter().chain(&s.others).filter(|p| !now.active.iter().chain(&now.others).any(|x| x.id() == p.id())) {
+        delete_secret("token", &p.id()).await;
+    }
+    all
+}
+
+async fn apply_to(s: &Stored, seal: bool) -> bool {
     let mut all = true;
     for p in s.active.iter().chain(s.others.iter()) {
         let stored = match get_secret("token", &p.id()).await {
@@ -353,5 +374,27 @@ mod tests {
         with(|k| k.silent = false);
         assert_eq!(token(&p).await, Ok(Some("token-1".into())));
         assert_eq!(with(|k| k.writes), 0);
+    }
+
+    /// Two panels, the tokens of both saved as they are, and the lock open with a key: sealed again, once, and only then.
+    #[tokio::test]
+    async fn the_unlock_seals_what_was_left_open() {
+        let ps: Vec<Panel> = ["alice", "beth"].iter().map(|u| serde_json::from_str(&format!(r#"{{"url":"https://panel.example.org","username":"{u}"}}"#)).unwrap()).collect();
+        for p in &ps {
+            assert!(put_secret("token", p, "token-1").await);
+        }
+        let s = Stored { active: Some(ps[0].clone()), others: vec![ps[1].clone()], ..Default::default() };
+        crate::data::lock::set_key(Some([7; 32]));
+        assert!(apply_to(&s, true).await);
+        for p in &ps {
+            let v = get_secret("token", &p.id()).await.unwrap().unwrap();
+            assert!(crate::data::lock::is_sealed(&v));
+            assert_eq!(token(p).await, Ok(Some("token-1".into())));
+        }
+        with(|k| k.writes = 0);
+        assert!(apply_to(&s, true).await);
+        assert_eq!(with(|k| k.writes), 0, "nothing to do when all are sealed");
+        crate::data::lock::set_key(None);
+        assert!(!apply_to(&s, false).await, "without the key none can be opened, and the lock must stay");
     }
 }

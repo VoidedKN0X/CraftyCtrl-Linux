@@ -752,9 +752,9 @@ fn broadcast_dialog(st: &Rc<State>) {
                     let api = api.clone();
                     let msg = msg.clone();
                     let (id, name) = (r.summary.id.clone(), r.summary.name.clone());
-                    async move { (name, api.send_command(&id, &format!("say {msg}")).await.is_ok()) }
+                    async move { (name, api.send_command(&id, &format!("say {msg}")).await.err()) }
                 }).collect();
-                crate::rt::join_limited(futs).await.into_iter().filter(|(_, ok)| !ok).map(|(n, _)| n).collect::<Vec<_>>()
+                crate::rt::join_limited(futs).await.into_iter().filter_map(|(n, e)| e.map(|e| (n, e))).collect::<Vec<_>>()
             })
             .await;
             win.toast(&if n == 0 {
@@ -762,7 +762,17 @@ fn broadcast_dialog(st: &Rc<State>) {
             } else if failed.is_empty() {
                 plural(n as i64, "Sent to {n} server", "Sent to {n} servers", &[])
             } else {
-                f("Couldn't send to {servers}", &[("servers", &failed.join(", "))])
+                // Sent, but without an answer: that isn't the same as not sent.
+                let names = |unsure: bool| failed.iter().filter(|(_, e)| (e.kind == crate::api::NO_ANSWER) == unsure).map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ");
+                let (not_sent, unsure) = (names(false), names(true));
+                let mut said = vec![];
+                if !not_sent.is_empty() {
+                    said.push(f("Couldn't send to {servers}", &[("servers", &not_sent)]));
+                }
+                if let Some((_, e)) = failed.iter().find(|(_, e)| e.kind == crate::api::NO_ANSWER) {
+                    said.push(format!("{unsure}: {}", e.message));
+                }
+                said.join("\n")
             });
         });
     });

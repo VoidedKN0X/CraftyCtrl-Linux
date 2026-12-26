@@ -15,12 +15,66 @@ use crate::ui::ctrl::*;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
+/// The page anew, where it was scrolled to, if it is the one in front.
 fn reopen(win: &Window) {
+    rebuild_top(win, NAME, page);
+}
+
+const NAME: &str = "settings-page";
+
+/// Builds the page in front again, if it is the one named [name]. In one go: a page that goes and one that comes
+/// at the same time could leave the page before it on the screen.
+pub fn rebuild_top(win: &Window, name: &'static str, page: fn(&Window) -> adw::NavigationPage) {
     let w = win.clone();
     gtk::glib::idle_add_local_once(move || {
-        w.pop();
-        w.push(&page(&w));
+        let mut pages: Vec<adw::NavigationPage> = w.nav().navigation_stack().iter::<adw::NavigationPage>().flatten().collect();
+        let Some(old) = pages.pop_if(|p| p.widget_name() == name) else { return };
+        let at = scroller(old.upcast_ref()).map(|s| s.vadjustment().value());
+        let new = page(&w);
+        pages.push(new.clone());
+        w.nav().replace(&pages);
+        crate::ui::release::removed(&old);
+        if let (Some(at), Some(s)) = (at, scroller(new.upcast_ref())) {
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(60), move || {
+                let a = s.vadjustment();
+                a.set_value(at);
+                if a.value() + 1.0 >= at {
+                    return;
+                }
+                // Not laid out yet on a slow phone: there again once the page is long enough.
+                let (id, was) = (Rc::new(std::cell::RefCell::new(None::<gtk::glib::SignalHandlerId>)), a.value());
+                let id2 = id.clone();
+                let h = a.connect_changed(move |a| {
+                    let moved = (a.value() - was).abs() > 1.0;
+                    if !moved && a.upper() - a.page_size() + 1.0 < at {
+                        return;
+                    }
+                    if let Some(h) = id2.take() {
+                        a.disconnect(h);
+                    }
+                    if !moved {
+                        let a = a.clone();
+                        gtk::glib::idle_add_local_once(move || a.set_value(at));
+                    }
+                });
+                id.replace(Some(h));
+            });
+        }
     });
+}
+
+fn scroller(w: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
+    if let Some(s) = w.downcast_ref::<gtk::ScrolledWindow>() {
+        return Some(s.clone());
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        if let Some(s) = scroller(&x) {
+            return Some(s);
+        }
+        c = x.next_sibling();
+    }
+    None
 }
 
 fn seconds_label(s: u32) -> String {
@@ -134,19 +188,33 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         g.add(&nav_row(t("Change app PIN"), Some(&f("At least {n} digits, separate from your phone's PIN", &[("n", &crate::data::lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || crate::ui::lock::change(&w)));
         let fp = switch_row(t("Unlock with fingerprint"), Some(t("Checked by the phone's fingerprint reader. The PIN is still needed after a restart and every 72 hours.")), Some("auth-fingerprint-symbolic"), p.app_lock_fingerprint, {
             let w = win.clone();
+            // (Left without the PIN: the row is right again when this page shows, below.)
             move |on| {
-                let w = w.clone();
-                rt::spawn_local(async move {
-                    if on {
-                        let ok = crate::data::lock::verify_fingerprint().await && rt::run(crate::data::lock::enable_fingerprint()).await;
+                if on == prefs::load().app_lock_fingerprint {
+                    return;
+                }
+                if !on {
+                    rt::spawn_local(async { rt::run(crate::data::lock::disable_fingerprint()).await });
+                    return;
+                }
+                let (w2, at) = (w.clone(), crate::data::lock::locks());
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                    if crate::data::lock::locks() != at {
+                        return;
+                    }
+                    let w = w2.clone();
+                    w.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let ok = crate::data::lock::verify_fingerprint_since(at).await && rt::run(crate::data::lock::enable_fingerprint()).await;
+                        if crate::data::lock::locks() != at {
+                            return;
+                        }
                         if !ok {
                             w.toast(t("Couldn't set up fingerprint unlock"));
                         }
-                    } else {
-                        rt::run(crate::data::lock::disable_fingerprint()).await;
-                    }
-                    reopen(&w);
-                });
+                        reopen(&w);
+                    });
+                }));
             }
         });
         {
@@ -158,6 +226,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                 }
             });
         }
+        fp.connect_map(|r| r.set_active(prefs::load().app_lock_fingerprint));
         g.add(&fp);
         let labels = [t("As soon as you leave the app"), t("After 1 minute away"), t("After 5 minutes away"), t("After 15 minutes away"), t("After 1 hour away"), t("Only when the app restarts")];
         g.add(&choice_row(t("Lock again"), prefs::LOCK_TIMEOUTS.iter().zip(labels).map(|(v, l)| (*v, l.to_string())).collect(), Some(p.lock_timeout), Some("preferences-system-time-symbolic"), |v| {
@@ -176,7 +245,9 @@ pub fn page(win: &Window) -> adw::NavigationPage {
 
     // ---- Back up and restore
     col.append(&backup_group(win));
-    sub_page(t("Settings"), None, &scrolled(&col)).0
+    let page = sub_page(t("Settings"), None, &scrolled(&col)).0;
+    page.set_widget_name(NAME);
+    page
 }
 
 fn push_group(win: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
@@ -340,7 +411,7 @@ fn backup_group(win: &Window) -> adw::PreferencesGroup {
             if !can(&w2, t("No file was written")) {
                 return;
             }
-            let ok = std::fs::write(path, text).is_ok();
+            let ok = crate::data::save_as::write(&path, text.as_bytes()).is_ok();
             if ok && backup_whole::said_missing(w2.widget(), &made_of()) {
                 return;
             }

@@ -113,12 +113,12 @@ impl Window {
         }
     }
     pub fn toast(&self, text: &str) {
-        // A long text wraps instead of being cut off at the edge of the message.
+        // A long text wraps instead of being cut off at the edge of the message. A short one stays whole (the message would break its only word).
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
         let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+        let label = gtk::Label::builder().label(text).wrap(text.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
         self.lift_toasts();
@@ -141,6 +141,14 @@ impl Window {
     // ---------- Pages ----------
 
     pub fn start(&self) {
+        let me = self.clone();
+        crate::saved::on_failure(move || {
+            let now = me.0.win.is_visible() && !crate::ui::cover::shown(&me.0.win) && !crate::data::lock::needs_unlock();
+            if now {
+                me.toast(crate::i18n::t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
         if lock::needs_unlock() {
             lock::lock();
         }
@@ -157,6 +165,7 @@ impl Window {
             });
         }
         tell_unreadable(self.widget());
+        crate::saved::later();
     }
 
     /// Comes back when the keyring has answered. After two seconds without an answer the window says so
@@ -267,10 +276,14 @@ impl Window {
     pub async fn unlocked(&self) {
         self.load_token(false).await;
         lock::unlocked();
+        rt::spawn_local(async {
+            rt::run(session::seal_again()).await;
+        });
         let list = std::mem::take(&mut *self.0.on_unlock.borrow_mut());
         let kept: Vec<_> = list.into_iter().filter(|f| f()).collect();
         self.0.on_unlock.borrow_mut().extend(kept);
         crate::bg::sync();
+        crate::saved::later();
     }
 }
 

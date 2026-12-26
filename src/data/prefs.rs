@@ -130,11 +130,15 @@ pub fn save(p: &Prefs) {
         return;
     }
     let p = &Prefs { app_lock: Some(lock::enabled()), ..p.clone() };
-    let _ = crate::data::write_json(&path(), p);
+    // (Not written: that is said, saved.rs.)
+    crate::saved::tell(crate::data::write_json(&path(), p).then_some(()).ok_or(()));
     set_autostart(p.alerts_enabled && p.run_in_background && !crate::ntfyctrl::in_use());
 }
 
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
+    // One change at a time: two threads would each save what the other hadn't changed yet.
+    static CHANGING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = CHANGING.lock();
     let mut p = load();
     f(&mut p);
     save(&p);

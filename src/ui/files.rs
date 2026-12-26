@@ -964,7 +964,12 @@ impl Files {
                     me.ctx.toast(&f("Uploaded {name}", &[("name", &name)]));
                     me.open_folder(Some(folder));
                 }
-                Err(e) => me.ctx.toast(&e.message),
+                Err(e) => {
+                    me.ctx.toast(&e.message);
+                    if e.kind == crate::api::NO_ANSWER {
+                        me.open_folder(Some(folder));
+                    }
+                }
             }
         });
     }

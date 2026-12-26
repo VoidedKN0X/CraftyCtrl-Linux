@@ -121,6 +121,21 @@ fn network_error(e: &reqwest::Error) -> CraftyError {
     }
 }
 
+/// A change went out and no answer came: it may have been carried out ([CraftyError::kind]).
+pub const NO_ANSWER: &str = "NO_ANSWER";
+
+/// [network_error] for a change: only a connection that couldn't be made, or a redirect that was refused, says
+/// that it wasn't carried out.
+fn change_error(e: &reqwest::Error) -> CraftyError {
+    let e2 = network_error(e);
+    if e2.kind == "NETWORK" && !e.is_connect() && !e.is_redirect() && !e.is_builder() { CraftyError::new(0, NO_ANSWER, t("Crafty didn't answer, so it isn't known whether this was carried out. Check first before you do it again.")) } else { e2 }
+}
+
+/// An upload that Crafty didn't confirm.
+fn upload_unknown() -> CraftyError {
+    CraftyError::new(0, NO_ANSWER, t("Crafty didn't confirm that the file arrived, so this isn't known. Look in the folder before you upload it again."))
+}
+
 /// Only the same server: same scheme, host and port, or HTTP to HTTPS on the same host.
 /// `changes`: for everything that isn't a GET ([sent_on]).
 fn redirect_policy(changes: bool) -> reqwest::redirect::Policy {
@@ -155,7 +170,9 @@ fn http_for(base: &str, download: bool, changes: bool) -> reqwest::Client {
         .user_agent(concat!("CraftyCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)"))
         .redirect(redirect_policy(changes))
         .connect_timeout(Duration::from_secs(10));
-    b = if download { b.read_timeout(Duration::from_secs(60)) } else { b.read_timeout(Duration::from_secs(20)).timeout(Duration::from_secs(30)) };
+    // Crafty puts an uploaded file together before it answers the last piece: with a large one that takes minutes. (A
+    // connection that is gone shows by the keep-alive.)
+    b = if download && changes { b.read_timeout(Duration::from_secs(600)).tcp_keepalive(Duration::from_secs(30)) } else if download { b.read_timeout(Duration::from_secs(60)) } else { b.read_timeout(Duration::from_secs(20)).timeout(Duration::from_secs(30)) };
     b = b.use_preconfigured_tls(tls::config(Some(&pin)));
     let c = b.build().expect("HTTP client");
     cache.lock().unwrap().insert(key, c.clone());
@@ -281,15 +298,16 @@ impl Api {
         }
     }
 
-    async fn send(&self, req: reqwest::RequestBuilder) -> R<Value> {
+    async fn send(&self, req: reqwest::RequestBuilder, change: bool) -> R<Value> {
+        let failed = if change { change_error } else { network_error };
         let token = self.token().await?;
         let mut req = req.header("Accept", "application/json");
         if let Some(t0) = token {
             req = req.bearer_auth(t0);
         }
-        let resp = req.send().await.map_err(|e| network_error(&e))?;
+        let resp = req.send().await.map_err(|e| failed(&e))?;
         let code = resp.status().as_u16();
-        let text = resp.text().await.map_err(|e| network_error(&e))?;
+        let text = resp.text().await.map_err(|e| failed(&e))?;
         let root: Option<Value> = serde_json::from_str(&text).ok();
         let status_error = root.as_ref().and_then(|r| r.get("status")).and_then(|s| s.as_str()) == Some("error");
         if !(200..300).contains(&code) || status_error {
@@ -305,6 +323,12 @@ impl Api {
     }
 
     async fn call(&self, method: reqwest::Method, path: &str, body: Option<Value>) -> R<Value> {
+        let change = method != reqwest::Method::GET && path != "/auth/login";
+        self.call_as(method, path, body, change).await
+    }
+
+    /// `change`: it does something in Crafty, so no answer means that this isn't known.
+    async fn call_as(&self, method: reqwest::Method, path: &str, body: Option<Value>, change: bool) -> R<Value> {
         let url = self.url(path)?;
         let mut req = self.http(method != reqwest::Method::GET).request(method.clone(), url);
         match body {
@@ -312,7 +336,7 @@ impl Api {
             None if method != reqwest::Method::GET && method != reqwest::Method::DELETE => req = req.body(Vec::new()),
             None => {}
         }
-        self.send(req).await
+        self.send(req, change).await
     }
 
     async fn get(&self, path: &str) -> R<Value> {
@@ -431,8 +455,10 @@ impl Api {
 
     /// Lists a folder or reads a file.
     pub async fn browse(&self, id: &str, path: &str) -> R<FileResult> {
-        let root = match self.post(&format!("/servers/{id}/files"), Some(json!({"page": "files", "path": path}))).await {
-            Err(e) if e.code == 400 => self.post(&format!("/servers/{id}/files"), Some(json!({"path": path}))).await?,
+        let at = format!("/servers/{id}/files");
+        let ask = |body| self.call_as(reqwest::Method::POST, &at, Some(body), false);
+        let root = match ask(json!({"page": "files", "path": path})).await {
+            Err(e) if e.code == 400 => ask(json!({"path": path})).await?,
             other => other?,
         };
         Ok(parse_file_result(&root, path))
@@ -514,9 +540,15 @@ impl Api {
             if let Some(t0) = &token {
                 req = req.bearer_auth(t0);
             }
-            let resp = req.send().await.map_err(|e| network_error(&e))?;
+            // Until the last piece the file isn't there; after it, no answer says nothing about it.
+            let last = i + 1 == total;
+            let failed = |e: reqwest::Error| if last && change_error(&e).kind == NO_ANSWER { upload_unknown() } else { network_error(&e) };
+            let resp = req.send().await.map_err(failed)?;
             let code = resp.status().as_u16();
-            let text = resp.text().await.unwrap_or_default();
+            let text = match resp.text().await {
+                Err(e) if (200..300).contains(&code) => return Err(failed(e)),
+                r => r.unwrap_or_default(),
+            };
             let o: Option<Value> = serde_json::from_str(&text).ok();
             let o = o.as_ref().and_then(|v| v.as_object());
             if !(200..300).contains(&code) || o.and_then(|o| s(o, "status")).as_deref() == Some("error") {
@@ -526,6 +558,11 @@ impl Api {
                 let err = o.and_then(|o| s(o, "error")).unwrap_or_else(|| format!("HTTP_{code}"));
                 let detail = o.and_then(|o| s(o, "error_data")).or_else(|| text.lines().map(str::trim).filter(|l| !l.is_empty()).last().map(|l| l.chars().take(160).collect()));
                 return Err(CraftyError::new(code, &err, describe_error(code, &err, detail.as_deref())));
+            }
+            // Crafty says "partial" for each piece, and "completed" once it has put the file together. Anything else (a
+            // web page of something in between, for example) doesn't say that it's there.
+            if o.and_then(|o| s(o, "status")).as_deref() != Some(if last { "completed" } else { "partial" }) {
+                return Err(upload_unknown());
             }
             progress((i + 1) as f64 / total as f64);
         }
@@ -544,7 +581,7 @@ impl Api {
     pub async fn send_command(&self, id: &str, command: &str) -> R<()> {
         let url = self.url(&format!("/servers/{id}/stdin"))?;
         let req = self.http(true).post(url).header("Content-Type", "text/plain; charset=utf-8").body(one_line(command));
-        self.send(req).await.map(|_| ())
+        self.send(req, true).await.map(|_| ())
     }
 
     /// start_server, stop_server, restart_server, kill_server, backup_server, ...
@@ -896,5 +933,113 @@ mod redirect_tests {
             assert!(send(&base, Method::POST).await.is_err());
             assert!(seen.lock().unwrap().len() == 1 && there.lock().unwrap().is_empty());
         }
+    }
+}
+
+#[cfg(test)]
+mod no_answer_tests {
+    use super::*;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    #[tokio::test]
+    async fn a_change_without_an_answer_is_unknown_and_goes_out_once() {
+        use std::io::{Read, Write};
+        // (Nothing at all, and an answer that breaks off.)
+        for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n{\"status\""] {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let (base, n) = (format!("http://{}", l.local_addr().unwrap()), Arc::new(AtomicU32::new(0)));
+            let n2 = n.clone();
+            std::thread::spawn(move || {
+                for mut c in l.incoming().flatten() {
+                    let (mut all, mut b) = (Vec::<u8>::new(), [0u8; 4096]);
+                    while !all.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match c.read(&mut b) {
+                            Ok(k @ 1..) => all.extend(&b[..k]),
+                            _ => break,
+                        }
+                    }
+                    n2.fetch_add(1, Ordering::SeqCst);
+                    let _ = c.write_all(answer.as_bytes());
+                }
+            });
+            crate::data::trust::accept_for_test(&base);
+            let api = Api::new(&base, Token::None);
+            assert_eq!(api.action("1", "stop_server", None).await.unwrap_err().kind, NO_ANSWER, "{answer}");
+            assert_eq!(api.send_command("1", "say hello").await.unwrap_err().kind, NO_ANSWER);
+            assert_eq!(n.load(Ordering::SeqCst), 2);
+            // What only reads, and signing in, is simply not reached.
+            assert_eq!(api.browse("1", "/").await.err().unwrap().kind, "NETWORK");
+            assert_eq!(api.servers().await.err().unwrap().kind, "NETWORK");
+            assert_eq!(api.post("/auth/login", None).await.unwrap_err().kind, "NETWORK");
+        }
+        // Nobody there: it never went out.
+        let base = format!("http://{}", std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
+        crate::data::trust::accept_for_test(&base);
+        assert_eq!(Api::new(&base, Token::None).action("1", "stop_server", None).await.unwrap_err().kind, "NETWORK");
+    }
+
+    /// A stand-in that answers the pieces of an upload one after the other; the last answer again and again.
+    async fn upload(answers: &'static [&'static str]) -> (R<String>, u32) {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (base, n) = (format!("http://{}", l.local_addr().unwrap()), Arc::new(AtomicU32::new(0)));
+        let n2 = n.clone();
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let (mut all, mut b) = (Vec::<u8>::new(), vec![0u8; 65536]);
+                let end = loop {
+                    if let Some(i) = all.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break i + 4;
+                    }
+                    match c.read(&mut b) {
+                        Ok(k @ 1..) => all.extend(&b[..k]),
+                        _ => break 0,
+                    }
+                };
+                let head = String::from_utf8_lossy(&all[..end]).to_lowercase();
+                let len: usize = head.lines().find_map(|l| l.strip_prefix("content-length: ")).and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+                let mut got = all.len() - end;
+                while got < len {
+                    match c.read(&mut b) {
+                        Ok(k @ 1..) => got += k,
+                        _ => break,
+                    }
+                }
+                let i = n2.fetch_add(1, Ordering::SeqCst) as usize;
+                let _ = c.write_all(answers[i.min(answers.len() - 1)].as_bytes());
+            }
+        });
+        crate::data::trust::accept_for_test(&base);
+        let f = std::env::temp_dir().join(format!("craftyctrl-upload-{}-{}", std::process::id(), base.rsplit(':').next().unwrap()));
+        // (Two pieces.)
+        std::fs::write(&f, vec![7u8; 4 * 1024 * 1024 + 5]).unwrap();
+        let r = Api::new(&base, Token::None).upload("1", "/srv", f.clone(), |_| {}).await;
+        let _ = std::fs::remove_file(f);
+        (r, n.load(Ordering::SeqCst))
+    }
+
+    const PARTIAL: &str = "HTTP/1.1 200 OK\r\nContent-Length: 58\r\nConnection: close\r\n\r\n{\"status\":\"partial\",\"data\":{\"message\":\"Chunk 0 received\"}}";
+    const PAGE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n<html>Sign in</html>";
+
+    #[tokio::test]
+    async fn an_upload_is_there_only_when_crafty_says_so() {
+        const DONE: &str = "HTTP/1.1 200 OK\r\nContent-Length: 22\r\nConnection: close\r\n\r\n{\"status\":\"completed\"}";
+        let (r, n) = upload(&[PARTIAL, DONE]).await;
+        assert!(r.is_ok(), "{:?}", r.err().map(|e| e.message));
+        assert_eq!(n, 2);
+        // The last piece: a web page, an answer that breaks off, none at all, and a piece that is still missing there.
+        for bad in [PAGE, "HTTP/1.1 200 OK\r\nContent-Length: 22\r\nConnection: close\r\n\r\n{\"status\":\"comp", "", PARTIAL] {
+            let (r, n) = upload(Box::leak(Box::new([PARTIAL, bad]))).await;
+            assert_eq!((r.unwrap_err().kind.as_str(), n), (NO_ANSWER, 2), "{bad}");
+        }
+        // The first piece: nothing more is sent.
+        let (r, n) = upload(&[PAGE]).await;
+        assert_eq!((r.unwrap_err().kind.as_str(), n), (NO_ANSWER, 1));
+        let (r, n) = upload(&[""]).await;
+        assert_eq!((r.unwrap_err().kind.as_str(), n), ("NETWORK", 1));
+        // Crafty's own refusal keeps its reason.
+        let (r, _) = upload(&["HTTP/1.1 403 Forbidden\r\nContent-Length: 45\r\nConnection: close\r\n\r\n{\"status\":\"error\",\"error\":\"NOT_AUTHORIZED\"} "]).await;
+        assert_eq!(r.unwrap_err().code, 403);
     }
 }

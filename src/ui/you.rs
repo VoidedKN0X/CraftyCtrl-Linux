@@ -44,6 +44,8 @@ pub fn open_named(w: &Window, name: &str) {
     }
 }
 
+const NAME: &str = "you-page";
+
 pub fn page(win: &Window) -> adw::NavigationPage {
     let col = column();
     let Some(panel) = win.panel() else { return sub_page(t("Profile"), None, &scrolled(&col)).0 };
@@ -115,8 +117,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
                         w3.toast(t("This couldn't be saved. Is this phone's storage full?"));
                         return;
                     }
-                    w3.pop();
-                    w3.push(&page(&w3));
+                    crate::ui::settings::rebuild_top(&w3, NAME, page);
                 });
             });
         });
@@ -164,5 +165,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     b.set_halign(gtk::Align::Center);
     b.set_justify(gtk::Justification::Center);
     col.append(&b);
-    sub_page(t("Profile"), None, &scrolled(&col)).0
+    let page = sub_page(t("Profile"), None, &scrolled(&col)).0;
+    page.set_widget_name(NAME);
+    page
 }

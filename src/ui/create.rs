@@ -619,6 +619,7 @@ impl Form {
             .await;
             match r {
                 Ok(()) => me.show_done(&id, &name, true, None),
+                Err(e) if e.kind == crate::api::NO_ANSWER => me.show_done(&id, &name, false, Some(e.message)),
                 Err(e) => me.show_done(&id, &name, false, Some(f("Created, but starting failed: {error}", &[("error", &e.message)]))),
             }
         });

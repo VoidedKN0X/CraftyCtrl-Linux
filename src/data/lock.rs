@@ -305,6 +305,7 @@ async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
 
 /// Turns the app lock on with [pin]: the tokens are sealed from now on.
 pub async fn set_up(pin: String) -> bool {
+    let _one = crate::data::session::SEALING.lock().await;
     // Never over a lock that's on: that would replace its PIN without asking for it.
     if enabled() {
         return false;
@@ -347,14 +348,18 @@ async fn clear_mark() -> bool {
 
 /// Turns the app lock off (after the PIN was checked). False: the keyring didn't answer; the lock is
 /// still on and nothing changed.
+/// Asked for when the app had been locked `at` times: when the lock came on meanwhile, it stays on.
 #[must_use]
-pub async fn disable() -> bool {
+pub async fn disable_since(at: u32) -> bool {
+    let _one = crate::data::session::SEALING.lock().await;
     if !clear_mark().await {
         return false;
     }
     // The lock's key opens the saved tokens: it only goes when every one is back in plain keyring storage.
-    if !crate::data::session::apply_sealing(false).await || !FILE.turn_off() {
+    // (The keyring can take long to answer: locked again meanwhile.)
+    if !crate::data::session::apply_sealing(false).await || locks() != at || !FILE.turn_off() {
         sync_mark().await;
+        // (Locked: the key is gone, so what is unsealed by now is sealed at the next unlock, seal_again.)
         let _ = crate::data::session::apply_sealing(true).await;
         return false;
     }
@@ -451,17 +456,13 @@ pub async fn enable_fingerprint() -> bool {
     if !kr_put("vault-bio", "CraftyCtrl fingerprint unlock", key.to_vec()).await {
         return false;
     }
-    let mut p = crate::data::prefs::load();
-    p.app_lock_fingerprint = true;
-    crate::data::prefs::save(&p);
+    crate::data::prefs::update(|p| p.app_lock_fingerprint = true);
     true
 }
 
 pub async fn disable_fingerprint() {
     kr_delete("vault-bio").await;
-    let mut p = crate::data::prefs::load();
-    p.app_lock_fingerprint = false;
-    crate::data::prefs::save(&p);
+    crate::data::prefs::update(|p| p.app_lock_fingerprint = false);
 }
 
 /// After fprintd matched: opens the vault with the fingerprint copy.
@@ -509,12 +510,20 @@ fn drop_key() {
 
 // ---------- Locking and unlocking the app ----------
 
+/// How often the app was locked: a request from before that has ended.
+static LOCKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn locks() -> u32 {
+    LOCKS.load(Ordering::SeqCst)
+}
+
 /// Locks now: the key and the token leave memory.
 pub fn lock() {
     if !enabled() {
         return;
     }
     LOCKED.store(true, Ordering::SeqCst);
+    LOCKS.fetch_add(1, Ordering::SeqCst);
     drop_key();
     crate::data::session::set_live_token(None);
 }
@@ -541,6 +550,22 @@ pub fn needs_unlock() -> bool {
 
 /// Fingerprint check through fprintd (net.reactivated.Fprint), when the phone has it.
 pub async fn verify_fingerprint() -> bool {
+    verify_until(std::future::pending()).await
+}
+
+/// The same for a request made when the app had been locked `at` times: it ends when the lock comes on, and the reader is
+/// free again.
+pub async fn verify_fingerprint_since(at: u32) -> bool {
+    verify_until(async move {
+        while locks() == at {
+            gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+        }
+    })
+    .await
+        && locks() == at
+}
+
+async fn verify_until(left: impl std::future::Future<Output = ()>) -> bool {
     use gtk::gio;
     let Ok(conn) = gio::bus_get_future(gio::BusType::System).await else { return false };
     let Ok(dev) = conn
@@ -567,7 +592,7 @@ pub async fn verify_fingerprint() -> bool {
     });
     let started = conn.call_future(Some("net.reactivated.Fprint"), &path, iface, "VerifyStart", Some(&("any",).into()), None, gio::DBusCallFlags::NONE, 5000).await.is_ok();
     let ok = if started {
-        match futures_util::future::select(Box::pin(rx.recv()), Box::pin(gtk::glib::timeout_future_seconds(30))).await {
+        match futures_util::future::select(Box::pin(rx.recv()), Box::pin(futures_util::future::select(Box::pin(gtk::glib::timeout_future_seconds(30)), Box::pin(left)))).await {
             futures_util::future::Either::Left((r, _)) => r.unwrap_or(false),
             futures_util::future::Either::Right(_) => false,
         }

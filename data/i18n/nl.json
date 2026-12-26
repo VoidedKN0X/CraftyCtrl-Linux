@@ -1009,5 +1009,7 @@
 "Saved, but something may be missing": "Opgeslagen, maar er kan iets ontbreken",
 "What you saved before couldn't be read, so this list is empty. What couldn't be read was not deleted.": "Wat je eerder had opgeslagen kon niet gelezen worden, daarom is deze lijst leeg. Wat niet gelezen kon worden, is niet verwijderd.",
 "What you saved before can't be opened right now. Nothing was deleted. Close the app and open it again.": "Wat je eerder had opgeslagen kan nu niet geopend worden. Er is niets verwijderd. Sluit de app en open hem weer.",
-"They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ze zijn versleuteld, en de sleutelbos van deze telefoon antwoordt niet. Ze komen terug zodra die antwoordt. Er is niets verwijderd."
+"They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ze zijn versleuteld, en de sleutelbos van deze telefoon antwoordt niet. Ze komen terug zodra die antwoordt. Er is niets verwijderd.",
+"Crafty didn't answer, so it isn't known whether this was carried out. Check first before you do it again.": "Crafty antwoordde niet, dus het is niet zeker of dit is uitgevoerd. Kijk het eerst na voor je het opnieuw doet.",
+"Crafty didn't confirm that the file arrived, so this isn't known. Look in the folder before you upload it again.": "Crafty bevestigde niet dat het bestand is aangekomen, dus dat is niet zeker. Kijk in de map voor je het opnieuw uploadt."
 }
