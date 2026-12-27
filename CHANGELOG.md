@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-28)
+
+**Fixed: when Crafty refuses something, you see why on the open sheet.** Before, the message was hidden behind it and nothing seemed to happen: saving or deleting a user or role, a schedule or the backup settings; seen on a PC with the published 1.0.25 and a made-up panel, and the same in 1.0.27 by reading the code. When Crafty's answer lacks a user's rights, limits or roles, or the servers of a role, CraftyCtrl says so and leaves them as they are when you save the rest; before, a missing limit counted as "no limit" and saving would have written that. This was found by reading the code. The message "Saved. Restart the server to apply." now has its "Restart" button; in 1.0.27 that was missing, found by reading the code. Tried on a PC with the phone's system and a made-up panel, and the update on a Fairphone 6; not with a real Crafty.
+
 ## v1.0.27 (2026-12-27)
 
 Leaving Settings while CraftyCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
