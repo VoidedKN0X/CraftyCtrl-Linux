@@ -243,7 +243,10 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     let row = adw::WrapBox::builder().child_spacing(0).line_spacing(0).valign(gtk::Align::Start).build();
     let value = gtk::Label::new(None);
     value.add_css_class("metric-value");
-    value.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    // (Very large text: "GB" goes under the number.)
+    value.set_wrap(true);
+    value.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    value.set_xalign(0.0);
     let unit = gtk::Label::new(None);
     unit.add_css_class("metric-unit");
     unit.set_valign(gtk::Align::End);
