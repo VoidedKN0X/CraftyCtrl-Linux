@@ -4,6 +4,14 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-27)
+
+Leaving Settings while CraftyCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
+
+- A screen reader says what the account button is, not only its letter.
+- With large text the keys of the PIN page fit the screen in German.
+- With very large text the memory and storage values on the start page are shown whole ("540.0 GB" instead of "540.0 …").
+
 ## v1.0.26 (2026-12-27)
 
 When Crafty refuses the sign-in, CraftyCtrl keeps your login, says so in the app and in a single notification instead of a new one at every check, and offers "Retry" and "Sign in again". An answer from something in between, for example a proxy's own sign-in page, no longer signs you out. "Sign in again" replaces the old login only when the new one works. A tap that takes longer than a moment, for example on Stop, no longer gets lost when the page refreshes under your finger. App lock: when CraftyCtrl locks while you are changing the PIN, it asks for the current PIN again before a new one can be set. If you unlock with your fingerprint, enter your PIN once after this update; when a fingerprint is added to or removed from the phone later, CraftyCtrl asks for the PIN and you turn the fingerprint on again. Large text: the sign-in page, Stats, Backups, restoring a backup, the settings of schedules, backups and users, and the bar for unsaved changes now fit on the screen. In Dutch, German and French the dialog for restoring a backup was too wide at normal text size too. Dates and months follow the app's language. Checked with made-up servers on a Fairphone 6 (update from 1.0.25 with a PIN, a refused sign-in, long taps, large text, the lock, a restart) and on a PC with the phone's system (all pages at double text size in Dutch, German and French, a page from a proxy, two logins). Not tried: a real Crafty server and a real finger.
