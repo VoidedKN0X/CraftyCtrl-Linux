@@ -49,12 +49,14 @@ pub fn avatar_button(win: &Window, on: impl Fn() + 'static) -> gtk::Widget {
     b.add_css_class("avatar");
     b.set_valign(gtk::Align::Center);
     b.set_tooltip_text(Some(t("You")));
-    b.update_property(&[gtk::accessible::Property::Label(t("Account and settings"))]);
     if ini.is_empty() {
         b.set_icon_name("avatar-default-symbolic");
     } else {
         b.set_label(&ini);
     }
+    // (Its text, the initial, is its name otherwise.)
+    b.reset_relation(gtk::AccessibleRelation::LabelledBy);
+    b.update_property(&[gtk::accessible::Property::Label(t("Account and settings"))]);
     b.connect_clicked(move |_| on());
     let o = gtk::Overlay::new();
     o.set_child(Some(&b));
