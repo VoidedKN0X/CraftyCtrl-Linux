@@ -1348,6 +1348,10 @@ pub struct PanelUser {
 }
 
 impl PanelUser {
+    /// The answer has the user's roles, each with its id. (The editor writes them back as a whole.)
+    pub fn roles_said(o: &Obj) -> bool {
+        o.get("roles").and_then(|r| r.as_array()).is_some_and(|a| a.iter().all(|r| r.as_object().and_then(|x| s(x, "role_id")).or_else(|| prim(r)).is_some()))
+    }
     pub fn from(o: &Obj) -> Option<Self> {
         let id = s(o, "user_id")?;
         let roles = o.get("roles").and_then(|r| r.as_array()).map(|a| a.iter().filter_map(|r| r.as_object().and_then(|x| s(x, "role_id")).or_else(|| prim(r))).collect()).unwrap_or_default();
@@ -1366,6 +1370,12 @@ pub struct UserPermissions {
 }
 
 impl UserPermissions {
+    /// The answer has the mask and all three limits: without them, "none" and "no limit" would be shown and saved.
+    pub fn said(root: &Value) -> bool {
+        root.get("data").and_then(|d| d.as_object()).is_some_and(|o| {
+            s(o, "permissions").is_some_and(|m| m.len() >= CRAFTY_PERMISSIONS.len()) && obj(o, "limits").is_some_and(|l| CRAFTY_PERMISSIONS.iter().all(|p| int(l, p).is_some()))
+        })
+    }
     pub fn from(root: &Value) -> Self {
         let empty = Obj::new();
         let o = root.get("data").and_then(|d| d.as_object()).unwrap_or(&empty);
@@ -1401,6 +1411,10 @@ pub struct RoleServer {
 }
 
 impl RoleServer {
+    /// Every server of a role with its mask, or None: the editor writes them back as a whole, so nothing may be missing.
+    pub fn all(root: &Value) -> Option<Vec<Self>> {
+        root.get("data")?.as_array()?.iter().map(|v| v.as_object().filter(|o| s(o, "permissions").is_some()).and_then(Self::from)).collect()
+    }
     pub fn mask_of(perms: &[&str]) -> String {
         SERVER_PERMISSIONS.iter().map(|p| if perms.contains(p) { '1' } else { '0' }).collect()
     }
@@ -1468,4 +1482,32 @@ pub fn version_from_jar(executable: Option<&str>) -> Option<String> {
         c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
     });
     Some([brand, Some(ver)].into_iter().flatten().collect::<Vec<_>>().join(" "))
+}
+
+#[cfg(test)]
+mod rights_tests {
+    use super::*;
+
+    #[test]
+    fn rights_that_were_not_sent_are_not_none() {
+        let v = |s: &str| serde_json::from_str::<Value>(s).unwrap();
+        assert_eq!(RoleServer::all(&v(r#"{"status":"ok","data":[]}"#)), Some(vec![]));
+        assert_eq!(RoleServer::all(&v(r#"{"status":"ok","data":[{"server_id":"a","permissions":"10000000"}]}"#)).unwrap().len(), 1);
+        for bad in [r#"{"status":"ok"}"#, r#"{"data":null}"#, r#"{"data":{}}"#, r#"{"data":[{"server_id":"a"}]}"#, r#"{"data":[{"permissions":"10000000"}]}"#, r#"{"data":[3]}"#] {
+            assert_eq!(RoleServer::all(&v(bad)), None, "{bad}");
+        }
+        assert!(UserPermissions::said(&v(r#"{"data":{"permissions":"000","limits":{"SERVER_CREATION":-1,"USER_CONFIG":0,"ROLES_CONFIG":2}}}"#)));
+        for bad in [
+            r#"{"status":"ok"}"#,
+            r#"{"data":{"permissions":"000"}}"#,
+            r#"{"data":{"permissions":"000","limits":{"SERVER_CREATION":-1,"USER_CONFIG":0}}}"#,
+            r#"{"data":{"permissions":"000","limits":{"SERVER_CREATION":-1,"USER_CONFIG":0,"ROLES_CONFIG":null}}}"#,
+            r#"{"data":{"permissions":"","limits":{"SERVER_CREATION":-1,"USER_CONFIG":0,"ROLES_CONFIG":2}}}"#,
+        ] {
+            assert!(!UserPermissions::said(&v(bad)), "{bad}");
+        }
+        let roles = |s: &str| PanelUser::roles_said(v(s).as_object().unwrap());
+        assert!(roles(r#"{"roles":[]}"#) && roles(r#"{"roles":[1,"2",{"role_id":3}]}"#));
+        assert!(!roles("{}") && !roles(r#"{"roles":null}"#) && !roles(r#"{"roles":[{}]}"#));
+    }
 }

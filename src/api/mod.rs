@@ -788,10 +788,14 @@ impl Api {
     }
     pub async fn user(&self, uid: &str) -> R<PanelUser> {
         let v = self.get(&format!("/users/{uid}")).await?;
-        v.get("data").and_then(|d| d.as_object()).and_then(PanelUser::from).ok_or_else(|| CraftyError::new(0, "BAD_RESPONSE", t("Got a response that isn't from Crafty. Check the panel address.")))
+        v.get("data").and_then(|d| d.as_object()).filter(|d| PanelUser::roles_said(d)).and_then(PanelUser::from).ok_or_else(|| CraftyError::new(0, "BAD_RESPONSE", t("Got a response that isn't from Crafty. Check the panel address.")))
     }
     pub async fn user_permissions(&self, uid: &str) -> R<UserPermissions> {
-        Ok(UserPermissions::from(&self.get(&format!("/users/{uid}/permissions")).await?))
+        let v = self.get(&format!("/users/{uid}/permissions")).await?;
+        if !UserPermissions::said(&v) {
+            return Err(CraftyError::new(0, "BAD_RESPONSE", t("Got a response that isn't from Crafty. Check the panel address.")));
+        }
+        Ok(UserPermissions::from(&v))
     }
     pub async fn create_user(&self, fields: Value) -> R<Option<String>> {
         let v = self.post("/users", Some(fields)).await?;
@@ -807,7 +811,7 @@ impl Api {
         Ok(data_array(&self.get("/roles").await?).iter().filter_map(|v| v.as_object().and_then(PanelRole::from)).collect())
     }
     pub async fn role_servers(&self, rid: &str) -> R<Vec<RoleServer>> {
-        Ok(data_array(&self.get(&format!("/roles/{rid}/servers")).await?).iter().filter_map(|v| v.as_object().and_then(RoleServer::from)).collect())
+        RoleServer::all(&self.get(&format!("/roles/{rid}/servers")).await?).ok_or_else(|| CraftyError::new(0, "BAD_RESPONSE", t("Got a response that isn't from Crafty. Check the panel address.")))
     }
     pub async fn create_role(&self, fields: Value) -> R<()> {
         self.post("/roles", Some(fields)).await.map(|_| ())

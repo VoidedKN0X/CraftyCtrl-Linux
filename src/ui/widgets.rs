@@ -101,7 +101,16 @@ pub fn column() -> gtk::Box {
     b
 }
 
+/// Before a part is built again: without this GTK gives the focus of a tapped button that goes to the first button of
+/// the page, and the page jumps there.
+pub fn let_go(part: &impl IsA<gtk::Widget>) {
+    if let Some(root) = part.root().filter(|r| r.focus().is_some_and(|w| w.is_ancestor(part))) {
+        root.set_focus(None::<&gtk::Widget>);
+    }
+}
+
 pub fn clear(b: &gtk::Box) {
+    let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
         crate::ui::release::removed(&c);
@@ -214,7 +223,7 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
 pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, String)>, selected: Option<T>, icon_name: Option<&str>, on: impl Fn(T) + 'static) -> adw::ComboRow {
     let names: Vec<&str> = options.iter().map(|(_, n)| n.as_str()).collect();
     let model = gtk::StringList::new(&names);
-    let r = adw::ComboRow::builder().title(glib::markup_escape_text(title)).model(&model).build();
+    let r = adw::ComboRow::builder().title(title).use_markup(false).model(&model).build();
     r.set_title_lines(0);
     if let Some(n) = icon_name {
         r.add_prefix(&row_tile(n));
@@ -340,6 +349,7 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk
     tv.set_content(Some(&s));
     let d = adw::Dialog::builder().child(&tv).build();
     crate::ui::sheet::follow(&d, 480);
+    crate::ui::says::says(&d);
     d.present(Some(parent));
     d
 }

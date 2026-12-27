@@ -139,15 +139,7 @@ impl Base {
 
     /// A toast with a button (the snackbar action on Android).
     pub fn toast_action(&self, text: &str, button: &str, on: impl Fn() + 'static) {
-        let Some(overlay) = self.win.widget().content().and_downcast::<adw::ToastOverlay>() else {
-            self.win.toast(text);
-            return;
-        };
-        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(text));
-        toast.set_timeout(8);
-        toast.set_button_label(Some(button));
-        toast.connect_button_clicked(move |_| on());
-        overlay.add_toast(toast);
+        self.win.toast_action(text, button, on);
     }
 }
 
