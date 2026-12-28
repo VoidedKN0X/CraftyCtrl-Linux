@@ -91,6 +91,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.29" date="2026-12-28">
+      <description>
+        <p>With a long start command and very large text, turning the phone could leave "Save" of the server options below the end of the page. An empty server list shows its whole text when the phone is on its side. In large text the answers of a question and long lines are whole. The app lock's PIN is kept more carefully: when the phone's storage is full or its keyring doesn't take a new PIN, CraftyCtrl says so and your old PIN keeps working, and your PIN and sign-in stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found in another Ctrl app and never seen in CraftyCtrl. Tested on a PC with the phone's system and a made-up server: all of this, a full storage, "Forgot PIN?" and 100 starts in a row. On a Fairphone 6: the update from 1.0.28 with a PIN. Not tried: a real Crafty server, a real finger, and turning the phone itself.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.29</url>
+    </release>
     <release version="1.0.28" date="2026-12-27">
       <description>
         <p>Before, the message was hidden behind it and nothing seemed to happen: saving or deleting a user or role, a schedule or the backup settings; seen on a PC with the published 1.0.25 and a made-up panel, and the same in 1.0.27 by reading the code. When Crafty's answer lacks a user's rights, limits or roles, or the servers of a role, CraftyCtrl says so and leaves them as they are when you save the rest; before, a missing limit counted as "no limit" and saving would have written that. This was found by reading the code. The message "Saved. Restart the server to apply." now has its "Restart" button; in 1.0.27 that was missing, found by reading the code. Tried on a PC with the phone's system and a made-up panel, and the update on a Fairphone 6; not with a real Crafty.</p>
