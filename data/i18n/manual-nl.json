@@ -71,5 +71,6 @@
 "They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ze zijn versleuteld, en de sleutelbos van deze telefoon antwoordt niet. Ze komen terug zodra die antwoordt. Er is niets verwijderd.",
 "Crafty didn't answer, so it isn't known whether this was carried out. Check first before you do it again.": "Crafty antwoordde niet, dus het is niet zeker of dit is uitgevoerd. Kijk het eerst na voor je het opnieuw doet.",
 "Crafty didn't confirm that the file arrived, so this isn't known. Look in the folder before you upload it again.": "Crafty bevestigde niet dat het bestand is aangekomen, dus dat is niet zeker. Kijk in de map voor je het opnieuw uploadt.",
-"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan."
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan.",
+"It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen."
 }

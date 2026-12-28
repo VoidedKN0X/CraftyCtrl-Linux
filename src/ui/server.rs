@@ -570,8 +570,9 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
 
     // The six tabs on the floating tab bar.
     let stack = adw::ViewStack::new();
-    // (Each tab as wide as it needs to be, not as the widest of them.)
+    // (Each tab as large as it needs to be, not as the largest of them.)
     stack.set_hhomogeneous(false);
+    stack.set_vhomogeneous(false);
     let tabs: [(&str, &str, &str, gtk::Widget); 6] = [
         ("overview", t("Overview"), "crafty-dashboard-symbolic", overview_tab(&pg)),
         ("console", t("Console"), "utilities-terminal-symbolic", console_tab(&pg)),
@@ -623,9 +624,16 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
             _ => None,
         });
     }
+    // Sideways with the keyboard open: no room for the tab bar.
+    let low = adw::BreakpointBin::builder().width_request(320).height_request(LOWEST).child(&overlay).build();
+    if let Ok(c) = adw::BreakpointCondition::parse(TYPING) {
+        let b = adw::Breakpoint::new(c);
+        b.add_setter(&bar_blur, "visible", Some(&false.to_value()));
+        low.add_breakpoint(b);
+    }
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&hb);
-    tv.set_content(Some(&overlay));
+    tv.set_content(Some(&low));
     let page = adw::NavigationPage::builder().title(if name.is_empty() { "CraftyCtrl" } else { name }).child(&tv).build();
     {
         let p2 = pg.clone();
@@ -1250,9 +1258,13 @@ fn is_warn(l: &str) -> bool {
     l.contains("WARN")
 }
 
+/// The phone on its side with the keyboard open, and the least the page can be then.
+const TYPING: &str = "max-height: 190px";
+const LOWEST: i32 = 80;
+
 fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     let col = vbox(8);
-    col.set_margin_bottom(76);
+    col.set_margin_bottom(84);
     // LIVE badge, Follow, levels, search.
     let top = hbox(6);
     top.set_margin_start(12);
@@ -1556,7 +1568,26 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
             true
         });
     }
-    col.upcast()
+    // The phone on its side: the field for a command stays on the screen, the hint and the suggestions make room;
+    // in large text the row above the console too. With the keyboard open there is still less (the tab bar is away
+    // then, see page()), in the end only the field.
+    let bin = adw::BreakpointBin::builder().width_request(320).height_request(LOWEST).child(&col).build();
+    let (hint, ssw, top, frame): (gtk::Widget, gtk::Widget, gtk::Widget, gtk::Widget) = (hint.upcast(), ssw.upcast(), top.upcast(), frame.upcast());
+    for (when, away, margin) in [
+        ("max-height: 330px", vec![&hint, &ssw], 84),
+        ("max-height: 200sp", vec![&hint, &ssw, &top], 84),
+        (TYPING, vec![&hint, &ssw, &top], 8),
+        ("max-height: 130px", vec![&hint, &ssw, &top, &frame], 8),
+    ] {
+        let Ok(c) = adw::BreakpointCondition::parse(when) else { continue };
+        let low = adw::Breakpoint::new(c);
+        for w in away {
+            low.add_setter(w, "visible", Some(&false.to_value()));
+        }
+        low.add_setter(&col, "margin-bottom", Some(&margin.to_value()));
+        bin.add_breakpoint(low);
+    }
+    bin.upcast()
 }
 
 // ---------------------------------------------------------------- backups

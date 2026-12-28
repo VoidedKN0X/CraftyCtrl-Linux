@@ -45,7 +45,7 @@ fn read() -> State {
 pub async fn data_key() -> Result<[u8; 32], ()> {
     use crate::data::guard::{Secret, keyring};
     let read = |v: Vec<u8>| <[u8; 32]>::try_from(&v[..]).map_err(|_| ());
-    if let Some(v) = keyring(crate::app_id(), "data-key", Secret::Get).await? {
+    if let Some(v) = keyring(crate::app_id(), "data-key", Secret::GetKey).await? {
         return read(v);
     }
     use rand::RngCore;
@@ -53,7 +53,7 @@ pub async fn data_key() -> Result<[u8; 32], ()> {
     rand::thread_rng().fill_bytes(&mut k);
     keyring(crate::app_id(), "data-key", Secret::PutNew { label: "CraftyCtrl alert state key".into(), value: k.to_vec() }).await?;
     // Only a key that reads back is used.
-    read(keyring(crate::app_id(), "data-key", Secret::Get).await?.ok_or(())?)
+    read(keyring(crate::app_id(), "data-key", Secret::GetKey).await?.ok_or(())?)
 }
 
 fn seal(key: &[u8; 32], plain: &str) -> String {
