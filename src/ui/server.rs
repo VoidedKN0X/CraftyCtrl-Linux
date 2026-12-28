@@ -625,7 +625,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
         });
     }
     // Sideways with the keyboard open: no room for the tab bar.
-    let low = adw::BreakpointBin::builder().width_request(320).height_request(LOWEST).child(&overlay).build();
+    let (body, low) = steps(&overlay, 320, LOWEST);
     if let Ok(c) = adw::BreakpointCondition::parse(TYPING) {
         let b = adw::Breakpoint::new(c);
         b.add_setter(&bar_blur, "visible", Some(&false.to_value()));
@@ -633,7 +633,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
     }
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&hb);
-    tv.set_content(Some(&low));
+    tv.set_content(Some(&body));
     let page = adw::NavigationPage::builder().title(if name.is_empty() { "CraftyCtrl" } else { name }).child(&tv).build();
     {
         let p2 = pg.clone();
@@ -1571,7 +1571,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     // The phone on its side: the field for a command stays on the screen, the hint and the suggestions make room;
     // in large text the row above the console too. With the keyboard open there is still less (the tab bar is away
     // then, see page()), in the end only the field.
-    let bin = adw::BreakpointBin::builder().width_request(320).height_request(LOWEST).child(&col).build();
+    let (tab, bin) = steps(&col, 320, LOWEST);
     let (hint, ssw, top, frame): (gtk::Widget, gtk::Widget, gtk::Widget, gtk::Widget) = (hint.upcast(), ssw.upcast(), top.upcast(), frame.upcast());
     for (when, away, margin) in [
         ("max-height: 330px", vec![&hint, &ssw], 84),
@@ -1587,7 +1587,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
         low.add_setter(&col, "margin-bottom", Some(&margin.to_value()));
         bin.add_breakpoint(low);
     }
-    bin.upcast()
+    tab.upcast()
 }
 
 // ---------------------------------------------------------------- backups

@@ -460,3 +460,15 @@ pub fn follows_width(view: &gtk::TextView) {
         }
     });
 }
+
+/// Size steps ([adw::Breakpoint]) for a page that leave the focus where it is: add them to the bin, and put the overlay
+/// where the page would be. A BreakpointBin hides what stands in it for a moment at every step, and a text field loses the
+/// focus then: the on-screen keyboard closed as soon as it opened. So the bin stands empty behind the page and only
+/// measures. The page can get as small as `width` x `height`, whatever it asks for: the steps have to make it fit.
+pub fn steps(page: &impl gtk::prelude::IsA<gtk::Widget>, width: i32, height: i32) -> (gtk::Overlay, adw::BreakpointBin) {
+    use gtk::prelude::*;
+    let bin = adw::BreakpointBin::builder().width_request(width).height_request(height).child(&gtk::Box::default()).build();
+    let over = gtk::Overlay::builder().child(&bin).build();
+    over.add_overlay(page);
+    (over, bin)
+}
