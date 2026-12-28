@@ -462,10 +462,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             let s2 = st.clone();
             let denied = st.denied.get();
             let state = empty_state("network-offline-symbolic", if denied { t("Crafty refuses the sign-in") } else { t("Can't reach Crafty") }, e, Some((t("Retry"), Rc::new(move || s2.refresh(true)))));
-            // As tall as its text: it scrolls by itself otherwise, and at large text its last button was out of sight.
-            if let Some(inner) = state.first_child().and_downcast::<gtk::ScrolledWindow>() {
-                inner.set_vscrollbar_policy(gtk::PolicyType::Never);
-            }
+            let state = as_tall_as_text(state); // (its last button was out of sight in large text)
             if denied {
                 // Inside the state, under "Retry": below it the two lay over each other at large text.
                 let both = vbox(10);
@@ -485,7 +482,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             return;
         }
         if list.is_empty() {
-            body.append(&empty_state("crafty-servers-symbolic", t("No servers yet"), t("This account can't see any servers. Check its role in Crafty, or create one."), None));
+            body.append(&as_tall_as_text(empty_state("crafty-servers-symbolic", t("No servers yet"), t("This account can't see any servers. Check its role in Crafty, or create one."), None)));
             return;
         }
         if above.parent().is_none() {
@@ -665,7 +662,7 @@ fn host_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             }
             clear(&body);
             match herr {
-                Some(e) => body.append(&empty_state("crafty-host-symbolic", t("Host stats unavailable"), &e, None)),
+                Some(e) => body.append(&as_tall_as_text(empty_state("crafty-host-symbolic", t("Host stats unavailable"), &e, None))),
                 None => body.append(&spinner()),
             }
             return;

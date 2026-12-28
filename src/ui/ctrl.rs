@@ -722,6 +722,14 @@ pub fn text_above(percent: i32) -> bool {
     gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * percent / 100
 }
 
+/// An [empty_state] for a page that scrolls: as tall as its text. By itself it would shrink to its icon when there is little height.
+pub fn as_tall_as_text(p: adw::StatusPage) -> adw::StatusPage {
+    if let Some(inner) = p.first_child().and_downcast::<gtk::ScrolledWindow>() {
+        inner.set_vscrollbar_policy(gtk::PolicyType::Never);
+    }
+    p
+}
+
 /// An empty or error state in the middle of a tab: icon, title, text and an optional button.
 pub fn empty_state(icon: &str, title: &str, body: &str, action: Option<(&str, Rc<dyn Fn()>)>) -> adw::StatusPage {
     let p = adw::StatusPage::builder().icon_name(icon).title(title).description(glib::markup_escape_text(body)).build();
