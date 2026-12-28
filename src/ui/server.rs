@@ -342,6 +342,7 @@ impl Page {
 
     fn eula_dialog(self: &Rc<Self>) {
         let d = adw::AlertDialog::new(Some(t("Accept the Minecraft EULA?")), Some(t("This server won't start until its EULA is accepted. Accepting writes eula=true to the server's eula.txt, the same as accepting it in Crafty's web panel.")));
+        d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
         d.add_responses(&[("read", t("Read EULA")), ("cancel", t("Cancel")), ("accept", t("Accept & start"))]);
         d.set_response_appearance("accept", adw::ResponseAppearance::Suggested);
         d.set_close_response("cancel");
@@ -730,6 +731,7 @@ fn update_dialog(pg: &Rc<Page>) {
         Some(u) => f("Crafty downloads the server jar again from:\n{url}\n\nThe server is stopped first and the old jar is replaced. Back up the world before a big version jump.", &[("url", u)]),
     };
     let d = adw::AlertDialog::new(Some(t("Update server software?")), Some(&body));
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.add_response("cancel", t("Cancel"));
     match url {
         None => d.add_response("options", t("Open Server options")),
@@ -827,6 +829,7 @@ fn delete_dialog(pg: &Rc<Page>) {
     let entry = gtk::Entry::builder().placeholder_text(&name).build();
     b.append(&entry);
     let d = adw::AlertDialog::new(Some(&f("Delete {server}?", &[("server", &name)])), Some(if running { t("The server is removed from Crafty (it will be stopped first). This can't be undone.") } else { t("The server is removed from Crafty. This can't be undone.") }));
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.set_extra_child(Some(&b));
     d.add_responses(&[("cancel", t("Cancel")), ("delete", t("Delete server"))]);
     d.set_response_appearance("delete", adw::ResponseAppearance::Destructive);
@@ -2027,6 +2030,7 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
 fn run_now_dialog(pg: &Rc<Page>, task: &ScheduledTask) {
     let body = task.command.as_ref().map(|c| format!("{}: {c}", task.action_label)).unwrap_or_else(|| task.action_label.clone());
     let d = adw::AlertDialog::new(Some(&f("Run {task} now?", &[("task", &task.name)])), Some(&body));
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.add_responses(&[("cancel", t("Cancel")), ("run", t("Run now"))]);
     d.set_response_appearance("run", adw::ResponseAppearance::Suggested);
     d.set_close_response("cancel");

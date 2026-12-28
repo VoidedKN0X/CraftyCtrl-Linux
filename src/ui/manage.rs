@@ -466,6 +466,7 @@ impl Props {
 
     fn confirm_leave(self: &Rc<Self>) {
         let d = adw::AlertDialog::new(Some(t("Discard changes?")), Some(t("Your changes to server.properties haven't been saved.")));
+        d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
         d.add_responses(&[("keep", t("Keep editing")), ("discard", t("Discard"))]);
         d.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
         d.set_default_response(Some("keep"));

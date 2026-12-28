@@ -370,6 +370,7 @@ fn cert_dialog(win: &Window, form: &Rc<Form>, eb: &gtk::Box, base: &str, info: c
     b.append(&fp);
     b.append(&label(t("Compare it on the computer that runs Crafty: openssl x509 -in app/config/web/certs/commander.cert.pem -noout -fingerprint -sha256, or open the panel in a browser and look at the certificate's details."), &["caption", "dim-label"]));
     let d = adw::AlertDialog::new(Some(if replaces { t("The certificate changed") } else { t("Check this certificate") }), None);
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.set_extra_child(Some(&b));
     d.add_responses(&[("cancel", t("Cancel")), ("trust", t("Trust this certificate"))]);
     d.set_response_appearance("trust", adw::ResponseAppearance::Destructive);

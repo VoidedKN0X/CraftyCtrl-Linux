@@ -1219,6 +1219,7 @@ impl Editor {
             return;
         }
         let d = adw::AlertDialog::new(Some(t("Discard changes?")), Some(&f("You have unsaved edits to {name}.", &[("name", &self.name)])));
+        d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
         d.add_responses(&[("keep", t("Keep editing")), ("discard", t("Discard"))]);
         d.set_response_appearance("discard", adw::ResponseAppearance::Destructive);
         d.set_default_response(Some("keep"));
