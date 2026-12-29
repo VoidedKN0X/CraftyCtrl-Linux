@@ -163,7 +163,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     col.append(&g);
 
     // ---- Privacy and security
-    let mut footer = t("CraftyCtrl has no analytics or tracking. It only talks to your own Crafty panel, plus Mojang's player lookup and Crafty's server version list when you use those.").to_string();
+    let mut footer = t("CraftyCtrl has no analytics or tracking. It only talks to your own Crafty panel, plus Mojang's player lookup and Crafty's server version list when you use those. With push through ntfy on, it also connects to the ntfy server you chose.").to_string();
     if crate::data::lock::enabled() && p.alerts_enabled {
         footer.push(' ');
         footer.push_str(t("Server alerts are on, so they keep their own copy of your Crafty login in the keyring, to keep working while CraftyCtrl is locked. Turn off server alerts to keep it sealed with your PIN only."));
