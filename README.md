@@ -129,7 +129,17 @@ the release notes, and check where it was built with the [GitHub CLI](https://cl
 
 ## Privacy
 
-CraftyCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+CraftyCtrl has no server of its own and no analytics. It only talks to:
+
+- **the Crafty panels you add**
+- **Mojang** (api.mojang.com), to look up a player's name when you add someone to the whitelist,
+  operators or bans of an online-mode server
+- **Crafty's download catalog** (jars.arcadiatech.org), for the list of versions on the **Create
+  server** screen
+- **your ntfy server**, only when you turn on push
+
+Neither Mojang nor the catalog gets your panel's address or login. The links on the You page and the
+links you tap open in your browser.
 
 ## Security
 
