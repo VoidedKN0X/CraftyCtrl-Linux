@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::glib;
+use gtk::{gdk, glib};
 
 use crate::api::models::*;
 use crate::api::socket::SocketEvent;
@@ -1263,6 +1263,13 @@ fn is_warn(l: &str) -> bool {
 const TYPING: &str = "max-height: 190px";
 const LOWEST: i32 = 80;
 
+/// `next` is `prev` without some of its oldest lines and with new ones at the end: how many characters go from the front of
+/// the text, and which line is the first new one. (Characters: a text view also ends its lines at a lone \r.)
+fn grown(prev: &[String], next: &[String]) -> Option<(usize, usize)> {
+    let k = (0..prev.len()).find(|&k| next.starts_with(&prev[k..]))?;
+    Some((prev[..k].iter().map(|l| l.chars().count() + 1).sum(), prev.len() - k))
+}
+
 fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     let col = vbox(8);
     col.set_margin_bottom(84);
@@ -1349,9 +1356,9 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     col.append(&input_row);
 
     let shown: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(vec![]));
-    let fill: Rc<dyn Fn(bool)> = {
+    let fill: Rc<dyn Fn()> = {
         let (pg, buf, shown, level, search, follow, count, tv) = (Rc::downgrade(pg), buf.clone(), shown.clone(), level.clone(), search.clone(), follow.clone(), count.clone(), tv.clone());
-        Rc::new(move |append_only: bool| {
+        Rc::new(move || {
             let Some(pg) = pg.upgrade() else { return };
             let q = if search.is_visible() { search.text().to_lowercase() } else { String::new() };
             let lv = level.get();
@@ -1359,16 +1366,13 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
             let all = pg.console.borrow();
             let next: Vec<String> = all.iter().filter(|l| keep(l)).cloned().collect();
             let prev = shown.borrow().clone();
-            // New lines only: append them instead of drawing the console again.
-            let tail_from = if append_only && q.is_empty() && lv == 0 && !prev.is_empty() && next.len() >= prev.len() {
-                let drop = next.len() - prev.len();
-                (next[..prev.len()] == prev[..] || drop == 0 && next == prev).then_some(prev.len())
-            } else {
-                None
-            };
-            let add = |buf: &gtk::TextBuffer, l: &str| {
+            // The same log with new lines at its end, and perhaps the oldest ones gone: only that changes, so that
+            // the place someone reads at stays.
+            let same = if q.is_empty() && lv == 0 { grown(&prev, &next) } else { None };
+            // (The text is always exactly the lines with a newline between them: `grown` counts on it.)
+            let add = |i: usize, l: &str| {
                 let mut end = buf.end_iter();
-                if buf.char_count() > 0 {
+                if i > 0 {
                     buf.insert(&mut end, "\n");
                 }
                 let tag = if is_error(l) { Some(&tag_err) } else if is_warn(l) { Some(&tag_warn) } else if l.starts_with("[Crafty]") || l.starts_with("Crafty") { Some(&tag_dim) } else { None };
@@ -1377,16 +1381,19 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
                     None => buf.insert(&mut end, l),
                 }
             };
-            match tail_from {
-                Some(from) => {
-                    for l in &next[from..] {
-                        add(&buf, l);
+            match same {
+                Some((chars, from)) => {
+                    if chars > 0 {
+                        buf.delete(&mut buf.start_iter(), &mut buf.iter_at_offset(chars as i32));
+                    }
+                    for (i, l) in next.iter().enumerate().skip(from) {
+                        add(i, l);
                     }
                 }
                 None => {
                     buf.set_text("");
-                    for l in &next {
-                        add(&buf, l);
+                    for (i, l) in next.iter().enumerate() {
+                        add(i, l);
                     }
                     if next.is_empty() && !all.is_empty() {
                         buf.insert_with_tags(&mut buf.end_iter(), t("No lines match."), &[&tag_dim]);
@@ -1406,11 +1413,11 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     };
     {
         let f2 = fill.clone();
-        on_level.replace(Some(Rc::new(move || f2(false))));
+        on_level.replace(Some(Rc::new(move || f2())));
     }
     {
         let f2 = fill.clone();
-        search.connect_search_changed(move |_| f2(false));
+        search.connect_search_changed(move |_| f2());
     }
     {
         let (f2, c2, s2) = (fill.clone(), count.clone(), search.clone());
@@ -1422,14 +1429,14 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
             } else {
                 s2.set_text("");
             }
-            f2(false);
+            f2();
         });
     }
     {
         let f2 = fill.clone();
         follow.connect_toggled(move |b| {
             if b.is_active() {
-                f2(false);
+                f2();
             }
         });
     }
@@ -1453,6 +1460,19 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
             }
         });
         tv.add_controller(drag);
+        // (By finger the list takes the drag for its scrolling before that one has seen 12 px.)
+        let (fo3, from) = (follow.clone(), Cell::new(0.0));
+        let touch = gtk::EventControllerLegacy::builder().propagation_phase(gtk::PropagationPhase::Capture).build();
+        touch.connect_event(move |_, e| {
+            let y = e.position().map_or(0.0, |p| p.1);
+            match e.event_type() {
+                gdk::EventType::TouchBegin => from.set(y),
+                gdk::EventType::TouchUpdate if y - from.get() > 12.0 => fo3.set_active(false),
+                _ => {}
+            }
+            glib::Propagation::Proceed
+        });
+        csw2.add_controller(touch);
     }
     // Long-press a line to copy it.
     {
@@ -1544,8 +1564,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
         pg.ctx.listen(move |what| {
             let (Some(_), Some(pg)) = (alive.upgrade(), pgw.upgrade()) else { return false };
             match what {
-                "console-append" => fill(true),
-                "console-reset" => fill(false),
+                "console-append" | "console-reset" => fill(),
                 "live" | "console-error" => {
                     let live = pg.console_live.get();
                     badge.set_label(if live { t("LIVE") } else { t("POLLING") });
@@ -2101,4 +2120,45 @@ fn run_now_dialog(pg: &Rc<Page>, task: &ScheduledTask) {
         });
     });
     d.present(Some(pg.ctx.win.widget()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::grown;
+
+    /// The console's text after many steps of a log is always exactly its lines, each on its own line.
+    #[test]
+    fn console_text_is_its_lines() {
+        let mut n = 7u64;
+        let mut pick = |of: usize| {
+            n = n.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (n >> 33) as usize % of
+        };
+        let some = ["", "a", "a", "50%\r60%\r", "é\u{2029}x", "[Crafty] Done"];
+        let (mut shown, mut text, mut kept) = (Vec::<String>::new(), String::new(), 0);
+        for step in 0..3000 {
+            let mut next = shown.clone();
+            if step % 50 == 49 {
+                next.clear();
+            }
+            next.drain(..pick(4).min(next.len()));
+            for _ in 0..pick(5) {
+                next.push(some[pick(some.len())].to_string());
+            }
+            match grown(&shown, &next) {
+                Some((chars, from)) => {
+                    kept += 1;
+                    text = text.chars().skip(chars).collect();
+                    for (i, l) in next.iter().enumerate().skip(from) {
+                        text.push_str(if i > 0 { "\n" } else { "" });
+                        text.push_str(l);
+                    }
+                }
+                None => text = next.join("\n"),
+            }
+            assert_eq!(text, next.join("\n"), "step {step}");
+            shown = next;
+        }
+        assert!(kept > 2000, "{kept}");
+    }
 }
