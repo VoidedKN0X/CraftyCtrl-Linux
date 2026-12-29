@@ -61,7 +61,9 @@ the screen is off** (asks logind not to suspend). **Push from Crafty through ntf
 to its own secret topic on your ntfy server and shows the push address; one tap adds a webhook to every
 server so starts, stops, kills and crashes make it check at once (**Push only**: no monitor, a check every 15
 minutes as the fallback). A push never causes an alert by itself: CraftyCtrl always checks with Crafty
-first. **Progress notifications** follow a start, a stop or a backup you asked for until it's done.
+first. With [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on and **Push
+only** chosen, CraftyCtrl doesn't keep running for this: NtfyCtrl's small service wakes it for each push or
+check. **Progress notifications** follow a start, a stop or a backup you asked for until it's done.
 
 **Safe by design**: HTTPS by default; plain HTTP only for your own panel after a warning; **self-signed
 certificates only after you confirm the SHA-256 fingerprint** (Crafty's own certificate is shown with who it
@@ -73,15 +75,19 @@ CraftyCtrl is locked), fingerprint unlock through fprintd, a wait after wrong PI
 the phone's own password and erases everything CraftyCtrl keeps here, the lock last. What the alert checks saw
 (with player names) is encrypted at rest.
 
+**Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one when you hold a
+console or log line to copy it and after a wrong PIN. They follow the phone's own feedback setting
+(feedbackd): on silent nothing vibrates. The app has no switch of its own for them.
+
 **Everything else**: back up and restore settings to a file (the Android app's format; never a login,
 address or PIN), System/Light/Dark/Black themes, and English, Dutch, French and German following the
 phone's language. Tap a server's name seven times.
 
-**The look** (Ctrl Tonal, as CraftyCtrl 2.22 for Android): every screen is built from deep tones of one
+**The look** (Ctrl Tonal, as in CraftyCtrl for Android): every screen is built from deep tones of one
 colour family (soft light ones in light mode), worked out from the phone's accent colour with **Colour from
 wallpaper** (on by default) or from CraftyCtrl's own mint; cards are solid rounded blocks one tone above the
 background, the floating tab bar is a see-through pill over a blur of what scrolls under it (solid with **Reduce transparency**) whose selected tab
-is a soft accent pill with its name, switches tick through feedbackd, sub screens have a square back button,
+is a soft accent pill with its name, sub screens have a square back button,
 and the players or CPU sit in a glowing ring. System fonts only, with the system monospace font for the
 console and files.
 
