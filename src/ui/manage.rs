@@ -325,6 +325,7 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
 
     // One back button, which asks about unsaved changes first.
     let title = BackBar::new(t("Server settings"), Some("server.properties"), Some(Box::new(|| {})));
+    crate::ui::room::only_with(base.win.widget(), &title.subtitle);
     let (hb, back) = (title.hb.clone(), title.back.clone());
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&hb);

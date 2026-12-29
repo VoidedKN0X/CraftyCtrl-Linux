@@ -292,6 +292,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
     // (Each tab as wide as it needs to be, not as the widest of them.)
     stack.set_hhomogeneous(false);
+    stack.set_vhomogeneous(false);
     let servers = servers_tab(&st);
     servers.add_css_class("tab-content");
     stack.add_titled_with_icon(&servers, Some("servers"), t("Servers"), "crafty-servers-symbolic");
@@ -308,6 +309,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
+    crate::ui::room::bar(win.widget(), &bar_blur);
     if let Ok(tab) = crate::test_env("CRAFTYCTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }

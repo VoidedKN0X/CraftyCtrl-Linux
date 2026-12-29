@@ -689,6 +689,7 @@ pub fn page(win: &Window, id: &str, name: &str) -> adw::NavigationPage {
 
 fn menu(pg: &Rc<Page>) -> gtk::Popover {
     let pop = gtk::Popover::new();
+    crate::ui::widgets::note_menu(&pop);
     let b = vbox(2);
     let add = |label: &str, icon: &str, danger: bool, on: Box<dyn Fn()>| {
         let c = adw::ButtonContent::builder().label(label).icon_name(icon).halign(gtk::Align::Start).build();

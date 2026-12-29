@@ -36,6 +36,7 @@ impl Window {
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("CraftyCtrl").default_width(400).default_height(800).width_request(360).height_request(140).build();
         crate::ui::cover::install(&win, &toasts);
+        crate::ui::calm::dialogs(&win);
         crate::ui::widgets::watch_press(&win);
         crate::rt::watch_touch(&win);
         crate::ui::release::watch(&win, &nav);

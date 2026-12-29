@@ -530,6 +530,7 @@ pub fn files_tab(ctx: &Rc<Ctx>) -> gtk::Widget {
 
     // New file / New folder / Upload file.
     let pop = gtk::Popover::new();
+    crate::ui::widgets::note_menu(&pop);
     pop.add_css_class("menu");
     let items = vbox(0);
     items.append(&menu_item(&pop, "document-new-symbolic", t("New file"), true, false, weak(&st, |s| s.new_entry_dialog(false))));
@@ -729,6 +730,7 @@ impl Files {
 
     fn row_menu(self: &Rc<Self>, anchor: &gtk::Button, e: &FileEntry) {
         let pop = gtk::Popover::new();
+        crate::ui::widgets::note_menu(&pop);
         pop.add_css_class("menu");
         let b = vbox(0);
         let item = |icon: &str, text: &str, enabled: bool, danger: bool, run: fn(&Rc<Files>, &FileEntry)| {
