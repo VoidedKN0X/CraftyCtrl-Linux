@@ -536,7 +536,7 @@ pub fn files_tab(ctx: &Rc<Ctx>) -> gtk::Widget {
     items.append(&menu_item(&pop, "document-new-symbolic", t("New file"), true, false, weak(&st, |s| s.new_entry_dialog(false))));
     items.append(&menu_item(&pop, "folder-new-symbolic", t("New folder"), true, false, weak(&st, |s| s.new_entry_dialog(true))));
     items.append(&menu_item(&pop, "document-send-symbolic", t("Upload file"), true, false, weak(&st, |s| s.pick_upload())));
-    pop.set_child(Some(&items));
+    crate::ui::menus::fill(&pop, &items);
     add.set_popover(Some(&pop));
 
     let g = weak(&st, |s| s.open_folder(None));
@@ -768,7 +768,7 @@ impl Files {
                 }
             });
         });
-        pop.set_child(Some(&b));
+        crate::ui::menus::fill(&pop, &b);
         pop.set_parent(anchor);
         pop.connect_closed(|p| {
             let p = p.clone();

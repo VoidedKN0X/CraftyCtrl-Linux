@@ -729,7 +729,7 @@ fn menu(pg: &Rc<Page>) -> gtk::Popover {
     b.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     let p2 = pg.clone();
     add(t("Delete server"), "user-trash-symbolic", true, Box::new(move || delete_dialog(&p2)));
-    pop.set_child(Some(&b));
+    crate::ui::menus::fill(&pop, &b);
     pop
 }
 
