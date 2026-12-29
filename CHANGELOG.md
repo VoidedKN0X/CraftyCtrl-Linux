@@ -4,6 +4,12 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.31 (2026-12-29)
+
+The audit log scrolls by finger from everywhere. Before, a finger on an entry's text marked the text and the list stayed where it was. With a mouse the text can still be marked. The same goes for the other texts that can be marked.
+
+Checked on a PC with the phone's system, a made-up server and a stand-in for the touch screen: scrolling the audit log from the text, marking with the mouse, all pages in low windows at normal and twice the text size, and 100 starts in a row. Checked on a Fairphone 6, also with a made-up server: the update from 1.0.30 with an app PIN, a wrong PIN, the audit log and the console. Not tried: a real finger.
+
 ## v1.0.30 (2026-12-29)
 
 Scrolling up in the console with a finger now pauses "Follow", so you can read on while new lines come in. Before, the next line pulled the console back to its end, and it could jump to the top each time the log was fetched again. The lines you are reading stay where they are; tap "Follow" to go back to the end.

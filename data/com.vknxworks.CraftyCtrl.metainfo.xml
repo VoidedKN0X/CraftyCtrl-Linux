@@ -91,6 +91,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.31" date="2026-12-29">
+      <description>
+        <p>The audit log scrolls by finger from everywhere. Before, a finger on an entry's text marked the text and the list stayed where it was. With a mouse the text can still be marked. The same goes for the other texts that can be marked.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.31</url>
+    </release>
     <release version="1.0.30" date="2026-12-29">
       <description>
         <p>Scrolling up in the console with a finger now pauses "Follow", so you can read on while new lines come in. Before, the next line pulled the console back to its end, and it could jump to the top each time the log was fetched again. The lines you are reading stay where they are; tap "Follow" to go back to the end.</p>
