@@ -277,6 +277,7 @@ struct Props {
     list: gtk::Box,
     search: gtk::SearchEntry,
     bar: gtk::ActionBar,
+    bar_sc: gtk::ScrolledWindow,
     bar_label: gtk::Label,
     save: gtk::Button,
     discard: gtk::Button,
@@ -292,7 +293,11 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     top.set_margin_top(8);
     content.append(&top);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search settings")).margin_start(12).margin_end(12).margin_top(4).margin_bottom(4).visible(false).build();
-    content.append(&search);
+    // (On its side with the keyboard open the field you type in needs the place.)
+    let search_room = vbox(0);
+    search_room.append(&search);
+    crate::ui::room::only_with(base.win.widget(), &search_room);
+    content.append(&search_room);
     let list = column();
     content.append(&scrolled(&list));
     let bar = gtk::ActionBar::new();
@@ -302,14 +307,9 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     save.add_css_class("suggested-action");
     let discard = gtk::Button::with_label(t("Discard"));
     discard.add_css_class("flat");
-    // Large text: the buttons below the text, and very large, below each other too (two of them are wider than the screen then).
-    let (bar_row, buttons) = (hbox(6), hbox(6));
-    if text_above(105) {
-        bar_row.set_orientation(gtk::Orientation::Vertical);
-    }
-    if text_above(160) {
-        buttons.set_orientation(gtk::Orientation::Vertical);
-    }
+    // Large text: the buttons below the text, and very large, below each other too, where there is no room for them side by side.
+    let bar_row = adw::WrapBox::builder().child_spacing(6).line_spacing(6).align(1.0).build();
+    let buttons = adw::WrapBox::builder().child_spacing(6).line_spacing(6).align(1.0).build();
     bar_label.set_wrap(true);
     bar_label.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
     bar_row.set_hexpand(true);
@@ -321,7 +321,13 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     bar_row.append(&buttons);
     bar.pack_start(&bar_row);
     bar.set_revealed(false);
-    content.append(&bar);
+    // (Large text: the bar alone is as high as half a phone on its side. There it scrolls, and while the keyboard leaves no
+    // room for it, the field you type in has it.)
+    let bar_sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).child(&bar).visible(false).build();
+    let bar_room = vbox(0);
+    bar_room.append(&bar_sc);
+    content.append(&bar_room);
+    crate::ui::room::only_with(base.win.widget(), &bar_room);
 
     // One back button, which asks about unsaved changes first.
     let title = BackBar::new(t("Server settings"), Some("server.properties"), Some(Box::new(|| {})));
@@ -354,6 +360,7 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
             list,
             search,
             bar,
+            bar_sc,
             bar_label,
             save,
             discard,
@@ -451,7 +458,23 @@ impl Props {
         let n = self.changed_count();
         let bad = self.invalid_count();
         let dirty = n > 0;
+        let came = dirty && !self.bar_sc.is_visible();
+        self.bar_sc.set_visible(dirty);
         self.bar.set_revealed(dirty);
+        if came {
+            // The list is lower now: the field you type in may lie behind the bar.
+            // (Once more when the bar has its whole height: in large text its words take two lines.)
+            for ms in [50, 350] {
+                let list = self.list.downgrade();
+                gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(ms), move || {
+                    let Some(list) = list.upgrade() else { return };
+                    let field = list.root().and_then(|r| r.focus()).filter(|f| f.is_ancestor(&list));
+                    if let (Some(f), Some(v)) = (field, list.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>()) {
+                        v.scroll_to(&f, None);
+                    }
+                });
+            }
+        }
         if bad > 0 {
             self.bar_label.set_label(&plural(bad as i64, "Fix {n} invalid value", "Fix {n} invalid values", &[]));
             self.bar_label.add_css_class("error-text");
