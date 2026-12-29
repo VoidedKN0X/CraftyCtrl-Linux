@@ -38,6 +38,7 @@ impl Window {
         crate::ui::cover::install(&win, &toasts);
         crate::ui::calm::dialogs(&win);
         crate::ui::inview::pages(&win);
+        crate::ui::touchtext::install(&win);
         crate::ui::widgets::watch_press(&win);
         crate::rt::watch_touch(&win);
         crate::ui::release::watch(&win, &nav);
