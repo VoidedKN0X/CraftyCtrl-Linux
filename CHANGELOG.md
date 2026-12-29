@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.32 (2026-12-30)
+
+"Forgot PIN?" says what it waits for, and erases nothing when CraftyCtrl was opened or locked again in the meantime. With a real keyboard, Enter on the lock page gives your PIN instead of typing a digit once more. At twice the text size a setting's value stands under its name instead of being cut. The settings name everything the app connects to, and the icon is drawn cleaner. Tested on a phone and on a PC with the phone's system, with a made-up server and stand-ins for the fingerprint reader and for the phone's password question, not with a real finger.
+
 ## v1.0.31 (2026-12-29)
 
 The audit log scrolls by finger from everywhere. Before, a finger on an entry's text marked the text and the list stayed where it was. With a mouse the text can still be marked. The same goes for the other texts that can be marked.
