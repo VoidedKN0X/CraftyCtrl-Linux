@@ -169,7 +169,15 @@ pub fn meter(label: &str, percent: Option<f64>, detail: Option<&str>) -> gtk::Bo
     let l = gtk::Label::new(Some(label));
     l.set_xalign(0.0);
     l.set_hexpand(true);
-    l.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    if text_above(129) {
+        // (Large text: "Arbeitsspeicher" was only "Ar…her".)
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_lines(3);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    } else {
+        l.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+    }
     top.append(&l);
     let txt = detail.map(str::to_string).or_else(|| percent.map(|p| format!("{p:.0} %"))).unwrap_or_else(|| "—".into());
     let d = gtk::Label::new(Some(&txt));

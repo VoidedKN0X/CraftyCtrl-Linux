@@ -143,6 +143,7 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
         g.set_title(&glib::markup_escape_text(t));
+        wrap_title(g.upcast_ref());
     }
     g.add_css_class("ctrl-group");
     if let Some(f) = footer {
@@ -153,6 +154,23 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
         g.add(&l);
     }
     g
+}
+
+/// A long heading goes over two lines (GTK's own cuts it off with "…").
+fn wrap_title(w: &gtk::Widget) {
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        match ch.downcast_ref::<gtk::Label>() {
+            Some(l) if l.has_css_class("heading") => {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                l.set_wrap(true);
+                l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            }
+            Some(_) => {}
+            None => wrap_title(&ch),
+        }
+        c = ch.next_sibling();
+    }
 }
 
 /// A row's icon in its small rounded tile (GroupRow: 36, corners 12, the raised tone).
@@ -246,6 +264,13 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
     }
     let idx = selected.and_then(|s| options.iter().position(|(v, _)| *v == s)).unwrap_or(gtk::INVALID_LIST_POSITION as usize);
     r.set_selected(idx as u32);
+    // Large text: the value goes under the title. Beside it, it was cut ("30 s…").
+    if super::ctrl::text_above(129) {
+        r.set_factory(Some(&gtk::SignalListItemFactory::new()));
+        let show = |r: &adw::ComboRow| r.set_subtitle(&r.selected_item().and_downcast::<gtk::StringObject>().map(|s| s.string().to_string()).unwrap_or_default());
+        show(&r);
+        r.connect_selected_item_notify(show);
+    }
     r.connect_selected_notify(move |r| {
         if let Some((v, _)) = options.get(r.selected() as usize) {
             on(v.clone());
