@@ -4,6 +4,14 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2026-12-29)
+
+Scrolling up in the console with a finger now pauses "Follow", so you can read on while new lines come in. Before, the next line pulled the console back to its end, and it could jump to the top each time the log was fetched again. The lines you are reading stay where they are; tap "Follow" to go back to the end.
+
+**Fixed:** With the keyboard open or the phone on its side, the field you are typing in stays in sight, also above the Save bar of a server's settings. Long menus and questions scroll to their last line in low windows, so their buttons can always be reached.
+
+Checked on a PC with the phone's system and a made-up Crafty server: the console with a made-up finger and with a mouse, its filters and its search while new lines come in, typing in windows down to 124 points high at normal and twice the text size, all pages upright, on their side and in low windows, the app lock, and 100 starts in a row. Checked on a Fairphone 6, also with a made-up server: the update from 1.0.29 with an app PIN, changing the PIN, and the console with new lines coming in. Known: with twice the text size, the phone on its side and suggested words above the keyboard, the console's command field is below the edge. Not tried: a real Crafty server, a real finger on the fingerprint reader, and turning the phone itself.
+
 ## v1.0.29 (2026-12-28)
 
 **Fixed: with the phone on its side the console keeps its command field in sight, and "Save" can always be reached.** With a long start command and very large text, turning the phone could leave "Save" of the server options below the end of the page. An empty server list shows its whole text when the phone is on its side. In large text the answers of a question and long lines are whole. The app lock's PIN is kept more carefully: when the phone's storage is full or its keyring doesn't take a new PIN, CraftyCtrl says so and your old PIN keeps working, and your PIN and sign-in stay when the phone's keyring service, gnome-keyring, is replaced by its successor oo7. A rare case in which the app wouldn't have opened is gone; it was found in another Ctrl app and never seen in CraftyCtrl. Tested on a PC with the phone's system and a made-up server: all of this, a full storage, "Forgot PIN?" and 100 starts in a row. On a Fairphone 6: the update from 1.0.28 with a PIN. Not tried: a real Crafty server, a real finger, and turning the phone itself.
