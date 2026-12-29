@@ -162,7 +162,8 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     v.set_margin_top(8);
     col.append(&v);
     let b = label(&t("Google-free · Telemetry-free · ARM64").to_uppercase(), &["footer-badges"]);
-    b.set_halign(gtk::Align::Center);
+    // (Its whole width, the text in the middle: an own width would be the narrowest one, in two lines.)
+    b.set_xalign(0.5);
     b.set_justify(gtk::Justification::Center);
     col.append(&b);
     let page = sub_page(t("Profile"), None, &scrolled(&col)).0;

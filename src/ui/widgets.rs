@@ -266,6 +266,9 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
     r.set_selected(idx as u32);
     // Large text: the value goes under the title. Beside it, it was cut ("30 s…").
     if super::ctrl::text_above(129) {
+        // (The menu keeps the row's usual lines: without a list factory it would take the empty one too.)
+        let lines = r.factory();
+        r.set_list_factory(lines.as_ref());
         r.set_factory(Some(&gtk::SignalListItemFactory::new()));
         let show = |r: &adw::ComboRow| r.set_subtitle(&r.selected_item().and_downcast::<gtk::StringObject>().map(|s| s.string().to_string()).unwrap_or_default());
         show(&r);
