@@ -684,7 +684,8 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
     let title = gtk::Label::new(None);
     title.add_css_class("ctrl-row-title");
     title.set_xalign(0.0);
-    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    title.set_wrap(true); // (A name is there to its end: at a large text size four letters were left of it.)
+    title.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     mid.append(&title);
     let subtitle = gtk::Label::new(None);
     subtitle.add_css_class("data");
@@ -702,7 +703,12 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
     sq.set_valign(gtk::Align::Center);
     right.append(&status);
     right.append(&sq);
-    b.append(&right);
+    if text_above(130) {
+        right.set_halign(gtk::Align::Start); // Under the name: beside it the name had no room.
+        mid.append(&right);
+    } else {
+        b.append(&right);
+    }
     root.set_child(Some(&b));
     root.connect_clicked(move |_| on());
     ListRow { root, title, meta, subtitle, status, sq, class: RefCell::new(String::new()) }
