@@ -115,7 +115,8 @@ pub fn header(label: &str, title: &str, subtitle: &str) -> Header {
     let sub = gtk::Label::new(Some(subtitle));
     sub.add_css_class("data");
     sub.set_xalign(0.0);
-    sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    sub.set_wrap(true);
+    sub.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     root.append(&sub);
     Header { root, label: l, subtitle: sub }
 }
@@ -690,7 +691,8 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
     let subtitle = gtk::Label::new(None);
     subtitle.add_css_class("data");
     subtitle.set_xalign(0.0);
-    subtitle.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    subtitle.set_wrap(true);
+    subtitle.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     mid.append(&subtitle);
     mid.set_valign(gtk::Align::Center);
     b.append(&mid);
