@@ -983,9 +983,6 @@ pub fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'st
     for (name, title, icon_name) in tabs {
         let img = gtk::Image::from_icon_name(icon_name);
         let label = gtk::Label::builder().label(*title).css_classes(["ctrl-tab-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build();
-        if tabs.len() > 3 {
-            label.set_max_width_chars(8);
-        }
         let inner = gtk::Box::new(gtk::Orientation::Horizontal, if tabs.len() > 3 { 6 } else { 8 });
         inner.set_halign(gtk::Align::Center);
         inner.append(&img);
@@ -1003,6 +1000,7 @@ pub fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'st
             st.set_visible_child_name(n);
         });
         bar.append(&b);
+        super::widgets::tab_fits(&bar, &label);
         parts.push((name, b, img, label));
     }
     let update = move |st: &adw::ViewStack| {

@@ -2026,8 +2026,10 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
             if t0.command.is_some() {
                 wl.add_css_class("mono");
             }
+            wl.set_wrap(true);
+            wl.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            wl.set_lines(3);
             wl.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            wl.set_lines(1);
             txt.append(&wl);
             let click = gtk::GestureClick::new();
             {
