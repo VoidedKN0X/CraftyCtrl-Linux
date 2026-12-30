@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.34 (2026-12-30)
+
+With the phone on its side, the page for your PIN goes back to its top after a wrong PIN, so you see "Wrong PIN" or how long to wait. Before, that text stayed out of sight when you had scrolled down to the lower digits. When your login for a panel is missing from the phone's keyring, CraftyCtrl says so and offers "Sign in again". Before, it said "CraftyCtrl is locked." although it was open, and "Retry" didn't help; this was found in a test on a Fairphone with a made-up server. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.33 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: the lock page on its side at two text sizes with wrong PINs, the wait and the right PIN, a login missing from the keyring (signing in again brings the servers back, a second panel stays), a keyring that answers only after 20 seconds, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
+
 ## v1.0.33 (2026-12-30)
 
 Large text: a long name of a field, as in the server settings, now stands in full above the field, page titles take a second line, an error message puts its button below the text, and a text file has its "Wrap" button above the text. An empty text box can be seen again as a box. On its side, the page for your PIN starts at the top, so you see "Wrong PIN".
