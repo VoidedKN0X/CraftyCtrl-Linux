@@ -49,6 +49,10 @@ impl CraftyError {
     pub fn access_denied(&self) -> bool {
         self.code == 403 && self.kind == "ACCESS_DENIED"
     }
+    /// The login isn't in the keyring any more: only signing in again helps.
+    pub fn no_login(&self) -> bool {
+        self.kind == "NO_LOGIN"
+    }
     pub fn is_cert(&self) -> bool {
         self.kind == "CERT" || self.kind == "CERT_CHANGED"
     }
@@ -274,12 +278,13 @@ impl Api {
     /// The token for the next request. While CraftyCtrl is locked, requests from the screens wait until
     /// it's unlocked; nothing is sent meanwhile.
     async fn token(&self) -> R<Option<String>> {
-        if matches!(self.token, Token::Live) {
-            while crate::data::lock::is_locked() {
-                tokio::time::sleep(Duration::from_millis(250)).await;
+        loop {
+            match self.token_now() {
+                // (Also when it was locked again this very moment.)
+                Err(e) if e.kind == "LOCKED" => tokio::time::sleep(Duration::from_millis(250)).await,
+                token => return token,
             }
         }
-        self.token_now()
     }
 
     fn token_now(&self) -> R<Option<String>> {
@@ -291,10 +296,7 @@ impl Api {
         match &self.token {
             Token::None => Ok(None),
             Token::Fixed(t0) => Ok(Some(t0.clone())),
-            Token::Live => match crate::data::session::live_token() {
-                Some(t0) => Ok(Some(t0)),
-                None => Err(CraftyError::new(0, "LOCKED", t("CraftyCtrl is locked."))),
-            },
+            Token::Live => live_login(crate::data::lock::is_locked, crate::data::session::live_token),
         }
     }
 
@@ -450,7 +452,7 @@ impl Api {
         let mut trouble = None;
         let first = match self.get("/crafty/stats").await {
             Ok(v) => Some(HostStats::from_json(&v)),
-            Err(e) if e.code == 401 || e.kind == "LOCKED" => return Err(e),
+            Err(e) if e.code == 401 || e.no_login() => return Err(e),
             Err(e) => {
                 // A server that is restarting or can't be reached has not refused anything.
                 trouble = Some(e).filter(|e| e.code == 0 || e.code >= 500);
@@ -501,7 +503,7 @@ impl Api {
         match self.browse(id, &join(server_path, "eula.txt")).await {
             Ok(FileResult::Text(c)) => Some(c.lines().next().map(|l| l.trim().to_lowercase() == "eula=true").unwrap_or(false)),
             Ok(FileResult::Folder(_)) => None,
-            Err(e) if e.code == 401 || e.code == 403 || e.kind == "LOCKED" => None,
+            Err(e) if e.code == 401 || e.code == 403 || e.no_login() => None,
             Err(_) => Some(false),
         }
     }
@@ -908,6 +910,40 @@ pub async fn login(base: &str, username: &str, password: &str, totp: &str) -> R<
     }
     let v = Api::new(base, Token::None).post("/auth/login", Some(body)).await?;
     v.get("data").and_then(|d| d.get("token")).and_then(|x| x.as_str()).map(str::to_string).ok_or_else(|| CraftyError::new(0, "NO_TOKEN", t("Crafty didn't return a token.")))
+}
+
+/// Three different answers: locked, the login, or unlocked and none.
+fn live_login(locked: impl Fn() -> bool, live: impl Fn() -> Option<String>) -> R<Option<String>> {
+    let is_locked = || CraftyError::new(0, "LOCKED", t("CraftyCtrl is locked."));
+    if locked() {
+        return Err(is_locked());
+    }
+    match live() {
+        Some(t0) => Ok(Some(t0)),
+        // (Asked again: it may have been locked this very moment.)
+        None if locked() => Err(is_locked()),
+        // The keyring no longer has it, or another key sealed it.
+        None => Err(CraftyError::new(0, "NO_LOGIN", t("The saved login for that panel can't be read any more. Sign in again."))),
+    }
+}
+
+#[cfg(test)]
+mod live_login_tests {
+    use super::*;
+
+    #[test]
+    fn locked_and_no_login_are_two_things() {
+        let kind = |r: R<Option<String>>| r.unwrap_err().kind;
+        assert_eq!(live_login(|| false, || Some("a".into())).unwrap().as_deref(), Some("a"));
+        assert_eq!(kind(live_login(|| true, || None)), "LOCKED");
+        assert_eq!(kind(live_login(|| true, || Some("a".into()))), "LOCKED");
+        let e = live_login(|| false, || None).unwrap_err();
+        assert!(e.no_login() && !e.message.contains("locked"), "{}", e.message);
+        // Locked between the two questions: the login had just left memory.
+        let asked = std::cell::Cell::new(0);
+        let now = || { asked.set(asked.get() + 1); asked.get() > 1 };
+        assert_eq!(kind(live_login(now, || None)), "LOCKED");
+    }
 }
 
 #[cfg(test)]

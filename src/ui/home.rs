@@ -33,6 +33,8 @@ struct State {
     error: RefCell<Option<String>>,
     /// Crafty refuses the login itself.
     denied: Cell<bool>,
+    /// The login is gone from the keyring.
+    no_login: Cell<bool>,
     host: RefCell<Option<HostStats>>,
     host_error: RefCell<Option<String>>,
     host_denied: Cell<bool>,
@@ -112,6 +114,7 @@ impl State {
                     me.set_rows(list);
                     me.error.replace(None);
                     me.denied.set(false);
+                    me.no_login.set(false);
                     me.loading.set(false);
                     me.rerender();
                     if !missing.is_empty() {
@@ -134,6 +137,7 @@ impl State {
                 }
                 Err(e) => {
                     me.denied.set(e.access_denied());
+                    me.no_login.set(e.no_login());
                     me.error.replace(Some(e.message));
                 }
             }
@@ -272,6 +276,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         loading: Cell::new(true),
         error: RefCell::new(None),
         denied: Cell::new(false),
+        no_login: Cell::new(false),
         host: RefCell::new(None),
         host_error: RefCell::new(None),
         host_denied: Cell::new(false),
@@ -462,10 +467,10 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
         }
         if let (Some(e), true) = (&err, list.is_empty()) {
             let s2 = st.clone();
-            let denied = st.denied.get();
-            let state = empty_state("network-offline-symbolic", if denied { t("Crafty refuses the sign-in") } else { t("Can't reach Crafty") }, e, Some((t("Retry"), Rc::new(move || s2.refresh(true)))));
+            let (denied, no_login) = (st.denied.get(), st.no_login.get());
+            let state = empty_state("network-offline-symbolic", if no_login { t("Sign in again") } else if denied { t("Crafty refuses the sign-in") } else { t("Can't reach Crafty") }, e, Some((t("Retry"), Rc::new(move || s2.refresh(true)))));
             let state = as_tall_as_text(state); // (its last button was out of sight in large text)
-            if denied {
+            if denied || no_login {
                 // Inside the state, under "Retry": below it the two lay over each other at large text.
                 let both = vbox(10);
                 if let Some(retry) = state.child() {
@@ -493,7 +498,7 @@ fn servers_tab(st: &Rc<State>) -> gtk::ScrolledWindow {
             body.append(&list_box);
         }
         overview(&st, &hero, &figures);
-        let denied = st.denied.get();
+        let denied = st.denied.get() || st.no_login.get();
         problem.show(format!("{denied} {}", err.as_deref().unwrap_or("")), |b| {
             if let Some(e) = &err {
                 let s2 = st.clone();
