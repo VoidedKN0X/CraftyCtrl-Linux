@@ -246,6 +246,26 @@ pub fn metric(label: &str, accent_bar: bool) -> Metric {
     // Long translations ("SERVEURS EN MARCHE") shorten instead of widening the page.
     let l = ctrl_label(label);
     l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    // (Large text: smaller letters until it's whole. A frame later: the card has its new width by then.)
+    super::fit::when_sized(&l, |l, _| {
+        l.add_tick_callback(|l, _| {
+            let room = l.width();
+            if room == 0 {
+                return gtk::glib::ControlFlow::Continue;
+            }
+            l.set_attributes(None);
+            l.set_height_request(-1);
+            let wide = l.measure(gtk::Orientation::Horizontal, -1).1;
+            if wide > room {
+                // (As high as before, or the number below stands higher than the one beside it.)
+                l.set_height_request(l.measure(gtk::Orientation::Vertical, -1).1);
+                let small = gtk::pango::AttrList::new();
+                small.insert(gtk::pango::AttrFloat::new_scale(f64::max(room as f64 / wide as f64 * 0.98, 0.65)));
+                l.set_attributes(Some(&small));
+            }
+            gtk::glib::ControlFlow::Break
+        });
+    });
     root.append(&l);
     // The number and its unit side by side; the unit wraps under the number when the card is too
     // narrow for both ("540.0 GB" over "/ 1.0 TB"), instead of being cut off.
