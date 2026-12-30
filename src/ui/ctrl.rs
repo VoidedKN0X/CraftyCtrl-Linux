@@ -712,6 +712,9 @@ pub fn list_row(on: impl Fn() + 'static) -> ListRow {
 pub fn error_banner(text: &str, retry: Option<Rc<dyn Fn()>>) -> gtk::Box {
     let b = hbox(8);
     b.add_css_class("banner-error");
+    if text_above(130) {
+        b.set_orientation(gtk::Orientation::Vertical); // (Beside the button the text had one syllable a line.)
+    }
     let l = label(text, &[]);
     l.set_hexpand(true);
     b.append(&l);
@@ -910,7 +913,7 @@ impl BackBar {
         tb.set_valign(gtk::Align::Center);
         tb.append(&tl);
         tb.append(&sl);
-        hb.pack_start(&tb);
+        hb.pack_start(&super::title_slot::Slot::around(&tb));
         let me = BackBar { hb, back, title: tl, subtitle: sl };
         me.set_title(title);
         me.set_subtitle(subtitle.unwrap_or(""));

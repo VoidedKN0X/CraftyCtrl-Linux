@@ -180,6 +180,12 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
                 s(pin);
             }
         } else {
+            use gtk::gdk::Key;
+            if matches!(key, Key::Tab | Key::ISO_Left_Tab | Key::Up | Key::Down | Key::Left | Key::Right) {
+                if let Some(v) = p2.root.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>() {
+                    v.set_scroll_to_focus(true);
+                }
+            }
             return glib::Propagation::Proceed;
         }
         glib::Propagation::Stop
@@ -189,6 +195,16 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     keep_keys(&p.root);
     p.show_pin();
     p
+}
+
+/// Turned on its side while locked the page went to its end: it had followed the focus, which is on the whole page. The dots
+/// and "Wrong PIN" were out of sight. (The first Tab or arrow key makes it follow again: "Forgot PIN?" is at the end.)
+fn page(root: &gtk::Box) -> gtk::ScrolledWindow {
+    let s = scrolled(root);
+    if let Some(v) = s.child().and_downcast::<gtk::Viewport>() {
+        v.set_scroll_to_focus(false);
+    }
+    s
 }
 
 /// A hardware keyboard goes on typing here when nothing has the focus any more: a button that can't be pressed for a while
@@ -405,7 +421,7 @@ pub fn lock_screen(win: &Window) {
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
+    crate::ui::cover::show(win.widget(), &page(&p.root));
     p.root.grab_focus();
     if use_fp {
         // Asked while this page shows in the window in front, and at no other time.
@@ -671,7 +687,7 @@ fn flow_page(win: &Window, title: &str, intro: String, verify_current: bool, ver
     let page = adw::NavigationPage::builder().title(title).child(&{
         let tv = adw::ToolbarView::new();
         tv.add_top_bar(&crate::ui::ctrl::BackBar::new(title, None, None).hb);
-        tv.set_content(Some(&scrolled(&p.root)));
+        tv.set_content(Some(&page(&p.root)));
         tv
     }).build();
     page_cell.replace(Some(page.clone()));

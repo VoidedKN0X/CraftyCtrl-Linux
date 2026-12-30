@@ -58,7 +58,7 @@ fn cron_ok(s: &str) -> bool {
 
 /// A text row in its own boxed list.
 fn field(title: &str, text: &str, mono: bool) -> adw::EntryRow {
-    let e = adw::EntryRow::builder().title(title).text(text).build();
+    let e = crate::ui::widgets::entry_row(title, text);
     if mono {
         e.add_css_class("mono");
     }

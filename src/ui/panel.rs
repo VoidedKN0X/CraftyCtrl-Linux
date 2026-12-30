@@ -138,7 +138,7 @@ fn filtered(e: &adw::EntryRow, clean: impl Fn(&str) -> String) -> Option<String>
 /// A delete that only goes ahead after [expected] (a user or role name) was typed, like deleting a server.
 fn typed_delete(win: &Window, title: &str, body: &str, expected: &str, on: impl Fn() + 'static) {
     let d = adw::AlertDialog::new(Some(title), Some(body));
-    let e = adw::EntryRow::builder().title(f("Type {name} to confirm", &[("name", &expected)])).build();
+    let e = entry_row(&f("Type {name} to confirm", &[("name", &expected)]), "");
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     list.append(&e);
     d.set_extra_child(Some(&list));

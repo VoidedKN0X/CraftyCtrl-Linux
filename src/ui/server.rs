@@ -1637,6 +1637,7 @@ fn empty_card(title: &str, body: &str, action: Option<(&str, bool, Box<dyn Fn()>
         let b = gtk::Button::with_label(text);
         b.set_sensitive(!busy);
         b.set_halign(gtk::Align::Start);
+        crate::ui::fit::button(&b);
         b.connect_clicked(move |_| on());
         c.append(&b);
     }

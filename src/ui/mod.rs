@@ -28,6 +28,7 @@ pub mod says;
 pub mod toast_button;
 pub mod settings;
 pub mod sheet;
+pub mod title_slot;
 pub mod touchtext;
 pub mod widgets;
 pub mod window;

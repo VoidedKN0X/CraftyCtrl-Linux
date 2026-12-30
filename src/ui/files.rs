@@ -1068,7 +1068,13 @@ pub fn editor_page(win: &Window, server_id: &str, path: &str) -> adw::Navigation
     save.add_named(&spin, Some("spinner"));
     hb.pack_end(&save);
     let wrap = gtk::ToggleButton::builder().label(t("Wrap")).css_classes(["chip"]).valign(gtk::Align::Center).build();
-    hb.pack_end(&wrap);
+    // Large text: above the file's text. In the head it left one letter of the file's name.
+    let large = crate::ui::ctrl::text_above(130);
+    if large {
+        title.title.set_lines(3);
+    } else {
+        hb.pack_end(&wrap);
+    }
     tv.add_top_bar(&hb);
 
     let content = gtk::Stack::new();
@@ -1084,7 +1090,17 @@ pub fn editor_page(win: &Window, server_id: &str, path: &str) -> adw::Navigation
     view.set_input_hints(gtk::InputHints::NO_SPELLCHECK);
     let sw = gtk::ScrolledWindow::builder().child(&view).vexpand(true).hexpand(true).build();
     sw.add_css_class("editor");
-    content.add_named(&sw, Some("edit"));
+    if large {
+        let col = vbox(8);
+        wrap.set_halign(gtk::Align::End);
+        wrap.set_margin_top(8);
+        wrap.set_margin_end(16);
+        col.append(&wrap);
+        col.append(&sw);
+        content.add_named(&col, Some("edit"));
+    } else {
+        content.add_named(&sw, Some("edit"));
+    }
     tv.set_content(Some(&content));
     let page = adw::NavigationPage::builder().title(&name).child(&tv).build();
 

@@ -425,7 +425,37 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk
 
 pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
     let e = adw::EntryRow::builder().title(title).text(text).build();
+    if crate::ui::ctrl::text_above(130) {
+        long_name(&e, title);
+    }
     e
+}
+
+/// Large text: a field's name that doesn't fit on its line stands above the field, whole ("Shutdown timeout (…" said
+/// too little, and the row itself has room for one line only).
+fn long_name(e: &adw::EntryRow, title: &str) {
+    let l = e.create_pango_layout(Some(title));
+    if l.pixel_size().0 <= 240 {
+        return; // (the name's room on an upright phone)
+    }
+    let Some(field) = e.child() else { return };
+    e.set_child(gtk::Widget::NONE);
+    e.set_title("");
+    let name = label(title, &["dim-label"]);
+    // (For a screen reader the name still belongs to the field.)
+    if let Some(text) = e.delegate().and_downcast::<gtk::Text>() {
+        text.update_relation(&[gtk::accessible::Relation::LabelledBy(&[name.upcast_ref()])]);
+    }
+    name.set_margin_top(10);
+    name.set_margin_start(12);
+    name.set_margin_end(12);
+    let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    field.set_margin_start(12); // (the margins the row itself gives it)
+    field.set_margin_end(12);
+    b.set_margin_bottom(6);
+    b.append(&name);
+    b.append(&field);
+    e.set_child(Some(&b));
 }
 
 /// A multi-line text field with a title and a note below (the DNS server lists, client IDs).

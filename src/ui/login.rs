@@ -156,7 +156,7 @@ pub fn page(win: &Window, why: For, message: Option<String>) -> adw::NavigationP
     let username = adw::EntryRow::builder().title(t("Username")).text(if adding { String::new() } else { session::last_username() }).build();
     username.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     let password = adw::PasswordEntryRow::builder().title(t("Password")).build();
-    let totp = adw::EntryRow::builder().title(t("2FA code (if enabled)")).build();
+    let totp = crate::ui::widgets::entry_row(t("2FA code (if enabled)"), "");
     totp.set_input_purpose(gtk::InputPurpose::Digits);
     pg.add(&username);
     pg.add(&password);

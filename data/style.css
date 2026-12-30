@@ -3,6 +3,8 @@
    SettingsKit.kt. The colours are CSS variables written by src/theme.rs from the tones of one colour.
    Shapes: cards 28 (Island), settings groups 22, controls 16, square buttons 14, dialogs 26, menus 16.
    Text uses the system font; only console, code and file text use the system monospace font. */
+/* (An empty field had the page's own colour: there was nothing to see.) */
+frame.card > textview, frame.card > textview > text { background: none; }
 .card, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
 list.boxed-list > row { border-color: var(--ctrl-divider); }
 preferencesgroup list.boxed-list { border-radius: 22px; }
