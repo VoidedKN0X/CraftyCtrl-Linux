@@ -149,12 +149,11 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     }
     col.append(&g);
     let w = win.clone();
-    let support = gtk::Button::new();
-    support.set_child(Some(&adw::ButtonContent::builder().icon_name("emblem-favorite-symbolic").label(t("Support CraftyCtrl")).halign(gtk::Align::Center).build()));
+    // (The words may take a second line: at 2x text and 360 px they made the whole page wider than the window.)
+    let support = button(t("Support CraftyCtrl"), Some("emblem-favorite-symbolic"), move |_| open_uri(w.widget(), SPONSOR_URL));
     support.add_css_class("suggested-action");
     support.add_css_class("big-button");
     support.set_margin_top(8);
-    support.connect_clicked(move |_| open_uri(w.widget(), SPONSOR_URL));
     col.append(&support);
     let v = label(&f("CraftyCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))]), &["dim-label", "caption"]);
     v.set_halign(gtk::Align::Center);

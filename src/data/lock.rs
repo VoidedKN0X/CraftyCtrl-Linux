@@ -570,6 +570,12 @@ pub fn locks() -> u32 {
     LOCKS.load(Ordering::SeqCst)
 }
 
+/// The keyring is open, or its question was answered (it stays up for two minutes).
+pub async fn keyring_opens() -> bool {
+    guard::ask_again();
+    guard::keyring(crate::app_id(), "vault", guard::Secret::Get).await.is_ok()
+}
+
 /// Locks now: the key and the token leave memory.
 pub fn lock() {
     if !enabled() {
