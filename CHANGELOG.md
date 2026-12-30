@@ -32,7 +32,7 @@ Checked on a PC with the phone's system, a made-up server and a stand-in for the
 
 ## v1.0.30 (2026-12-29)
 
-Scrolling up in the console with a finger now pauses "Follow", so you can read on while new lines come in. Before, the next line pulled the console back to its end, and it could jump to the top each time the log was fetched again. The lines you are reading stay where they are; tap "Follow" to go back to the end.
+**Fixed:** Scrolling up in the console with a finger now pauses "Follow", so you can read on while new lines come in. Before, the next line pulled the console back to its end, and it could jump to the top each time the log was fetched again. The lines you are reading stay where they are; tap "Follow" to go back to the end.
 
 **Fixed:** With the keyboard open or the phone on its side, the field you are typing in stays in sight, also above the Save bar of a server's settings. Long menus and questions scroll to their last line in low windows, so their buttons can always be reached.
 
@@ -60,15 +60,15 @@ When Crafty refuses the sign-in, CraftyCtrl keeps your login, says so in the app
 
 ## v1.0.25 (2026-12-26)
 
-Uploading a file counts as done only when Crafty has confirmed it. If it doesn't, CraftyCtrl says that it isn't known whether the file arrived and loads the folder again. Large files that Crafty needs more than a minute to put together no longer fail. When a change or a console command went out and no answer came, CraftyCtrl no longer calls it a network error: it says that it isn't known whether it was carried out, so check first before you do it again. When something can't be saved, for example because the phone's storage is full, CraftyCtrl says so. Saving settings to a file no longer damages an older file when the storage is full. The app lock: turning on "Unlock with fingerprint" asks for your PIN first; when CraftyCtrl locks while you are turning the lock off, it stays on, and your logins are encrypted with the PIN again after the next unlock; leaving the PIN page while the PIN is being checked no longer changes anything afterwards; an action from another program can't open the page for a new PIN while a lock is on. Settings stay where you scrolled to after a PIN page. Checked with made-up servers on a Fairphone 6 (update from 1.0.24 with a PIN, uploads, the messages, the lock, a restart) and on a PC with the phone's system (slow and missing answers, a full disk, damaged files, two panels, Dutch, German and French). Not tried: a real Crafty server and a real finger.
+**Fixed:** Uploading a file counts as done only when Crafty has confirmed it. If it doesn't, CraftyCtrl says that it isn't known whether the file arrived and loads the folder again. Large files that Crafty needs more than a minute to put together no longer fail. When a change or a console command went out and no answer came, CraftyCtrl no longer calls it a network error: it says that it isn't known whether it was carried out, so check first before you do it again. When something can't be saved, for example because the phone's storage is full, CraftyCtrl says so. Saving settings to a file no longer damages an older file when the storage is full. The app lock: turning on "Unlock with fingerprint" asks for your PIN first; when CraftyCtrl locks while you are turning the lock off, it stays on, and your logins are encrypted with the PIN again after the next unlock; leaving the PIN page while the PIN is being checked no longer changes anything afterwards; an action from another program can't open the page for a new PIN while a lock is on. Settings stay where you scrolled to after a PIN page. Checked with made-up servers on a Fairphone 6 (update from 1.0.24 with a PIN, uploads, the messages, the lock, a restart) and on a PC with the phone's system (slow and missing answers, a full disk, damaged files, two panels, Dutch, German and French). Not tried: a real Crafty server and a real finger.
 
 ## v1.0.24 (2026-12-25)
 
-a damaged settings or panel file no longer counts as an empty one: CraftyCtrl says what it couldn't read and keeps that file. The app lock stays on when its file is damaged. A stop, delete or other change that your server sends on to another address is no longer shown as done: CraftyCtrl says that it wasn't carried out. Signing out, switching or removing a panel says so when it couldn't be saved. While the keyring doesn't answer, what the server alerts saw is no longer written unencrypted. Long-pressing anywhere on a console or log line copies it, not only on its letters. **New:** short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with a test server; nobody has felt the vibrations yet.
+**Fixed:** a damaged settings or panel file no longer counts as an empty one: CraftyCtrl says what it couldn't read and keeps that file. The app lock stays on when its file is damaged. A stop, delete or other change that your server sends on to another address is no longer shown as done: CraftyCtrl says that it wasn't carried out. Signing out, switching or removing a panel says so when it couldn't be saved. While the keyring doesn't answer, what the server alerts saw is no longer written unencrypted. Long-pressing anywhere on a console or log line copies it, not only on its letters. **New:** short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with a test server; nobody has felt the vibrations yet.
 
 ## v1.0.23 (2026-12-24)
 
-the app lock now covers everything of CraftyCtrl, open dialogs included. After unlocking, what was open and typed is still there.
+**Fixed:** the app lock now covers everything of CraftyCtrl, open dialogs included. After unlocking, what was open and typed is still there.
 Fixed: the PIN question before a restart or a deletion could come back with buttons that did nothing after a wrong PIN.
 Fixed: opening a menu no longer counts as leaving the app, so it doesn't lock CraftyCtrl.
 Fixed: CraftyCtrl tries all addresses a panel's name has side by side, so one that doesn't answer no longer holds up the others.
@@ -104,7 +104,7 @@ Forgot PIN? now asks for the phone's own password, removes your panels and login
 
 ## v1.0.15 (2026-12-22)
 
-with unsaved server settings there were two back buttons, and the first one threw your changes away without asking. There is one now, and it asks. Emoji in the message of the day show as emoji.
+**Fixed:** with unsaved server settings there were two back buttons, and the first one threw your changes away without asking. There is one now, and it asks. Emoji in the message of the day show as emoji.
 
 ## v1.0.14 (2026-12-22)
 
