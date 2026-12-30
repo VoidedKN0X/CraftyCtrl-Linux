@@ -46,8 +46,38 @@ fn draw_waiting() {
     });
 }
 
+/// Smaller letters for the lines of a menu that would be wider than the window (large text): their end was off the screen.
+pub fn menu_fits(pop: &gtk::Popover) {
+    pop.connect_map(|pop| {
+        let Some(window) = pop.parent().and_then(|p| p.root()).map(|r| r.width()) else { return };
+        let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).1;
+        let (mut labels, mut todo) = (Vec::<gtk::Label>::new(), vec![pop.clone().upcast::<gtk::Widget>()]);
+        while let Some(w) = todo.pop() {
+            let mut c = w.first_child();
+            while let Some(x) = c {
+                c = x.next_sibling();
+                todo.push(x);
+            }
+            labels.extend(w.downcast::<gtk::Label>());
+        }
+        labels.iter().for_each(|l| l.set_attributes(None));
+        // (What stands beside the longest line: its picture, the edges.)
+        let beside = wide(pop.upcast_ref()) - labels.iter().map(|l| wide(l.upcast_ref())).max().unwrap_or(0);
+        let room = window - beside - 8;
+        for l in labels {
+            let w = wide(l.upcast_ref());
+            if room > 0 && w > room {
+                let small = gtk::pango::AttrList::new();
+                small.insert(gtk::pango::AttrFloat::new_scale(f64::max(room as f64 / w as f64 * 0.98, 0.55)));
+                l.set_attributes(Some(&small));
+            }
+        }
+    });
+}
+
 /// For a menu: the finger that opened it may have gone up on the menu, and the window never heard of it.
 pub fn note_menu(pop: &gtk::Popover) {
+    menu_fits(pop);
     pop.connect_unmap(|_| {
         PRESSED.set(None);
         draw_waiting();
@@ -264,8 +294,9 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, options: Vec<(T, 
     }
     let idx = selected.and_then(|s| options.iter().position(|(v, _)| *v == s)).unwrap_or(gtk::INVALID_LIST_POSITION as usize);
     r.set_selected(idx as u32);
-    // Large text: the value goes under the title. Beside it, it was cut ("30 s…").
-    if super::ctrl::text_above(129) {
+    // Large text, or long words: the value goes under the title. Beside it, it was cut ("30 s…", "As soon as you leave th…").
+    let long = title.chars().count() + options.iter().map(|(_, n)| n.chars().count()).max().unwrap_or(0) > 30;
+    if long || super::ctrl::text_above(129) {
         // (The menu keeps the row's usual lines: without a list factory it would take the empty one too.)
         let lines = r.factory();
         r.set_list_factory(lines.as_ref());
@@ -425,6 +456,7 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, content: &impl IsA<gtk
 
 pub fn entry_row(title: &str, text: &str) -> adw::EntryRow {
     let e = adw::EntryRow::builder().title(title).text(text).build();
+    crate::ui::hint::fits(&e);
     if crate::ui::ctrl::text_above(130) {
         long_name(&e, title);
     }

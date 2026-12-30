@@ -173,6 +173,7 @@ struct Audit {
 pub fn audit_page(win: &Window) -> adw::NavigationPage {
     let sh = shell(t("Audit log"));
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search the log")).visible(false).build();
+    crate::ui::hint::fits(&search);
     sh.top.append(&search);
     let me = Rc::new(Audit { api: win.api(), sh, entries: RefCell::default(), names: RefCell::default(), loading: Cell::new(true), error: RefCell::default(), search, refresh: RefCell::default() });
     let m = me.clone();
@@ -544,6 +545,7 @@ impl Users {
             g.add(&name);
         }
         let pw = adw::PasswordEntryRow::builder().title(if is_new { t("Password") } else { t("New password") }).build();
+        crate::ui::hint::fits(&pw);
         let (dr, rc) = (draft.clone(), recheck.clone());
         pw.connect_changed(move |e| {
             dr.borrow_mut().password = e.text().to_string();

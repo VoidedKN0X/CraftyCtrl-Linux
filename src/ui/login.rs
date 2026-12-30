@@ -119,6 +119,7 @@ pub fn page(win: &Window, why: For, message: Option<String>) -> adw::NavigationP
 
     let g = adw::PreferencesGroup::new();
     let url = adw::EntryRow::builder().title(t("Panel address")).text(before.as_ref().map_or_else(|| if adding { String::new() } else { session::last_url() }, |p| p.url.clone())).build();
+    crate::ui::hint::fits(&url);
     url.set_input_purpose(gtk::InputPurpose::Url);
     url.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     g.add(&url);
@@ -146,6 +147,7 @@ pub fn page(win: &Window, why: For, message: Option<String>) -> adw::NavigationP
     let key_box = vbox(8);
     let kg = adw::PreferencesGroup::new();
     let api_key = adw::PasswordEntryRow::builder().title(t("API key")).build();
+    crate::ui::hint::fits(&api_key);
     kg.add(&api_key);
     key_box.append(&kg);
     key_box.append(&label(t("In Crafty, open your profile → API Keys → Generate. Give the key only the servers and permissions you want this phone to have."), &["dim-label", "caption"]));
@@ -154,8 +156,10 @@ pub fn page(win: &Window, why: For, message: Option<String>) -> adw::NavigationP
     let pw_box = vbox(8);
     let pg = adw::PreferencesGroup::new();
     let username = adw::EntryRow::builder().title(t("Username")).text(if adding { String::new() } else { session::last_username() }).build();
+    crate::ui::hint::fits(&username);
     username.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     let password = adw::PasswordEntryRow::builder().title(t("Password")).build();
+    crate::ui::hint::fits(&password);
     let totp = crate::ui::widgets::entry_row(t("2FA code (if enabled)"), "");
     totp.set_input_purpose(gtk::InputPurpose::Digits);
     pg.add(&username);

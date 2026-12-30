@@ -836,6 +836,7 @@ fn delete_dialog(pg: &Rc<Page>) {
     }
     b.append(&label(t("Type the server name to confirm"), &["caption"]));
     let entry = gtk::Entry::builder().placeholder_text(&name).build();
+    crate::ui::hint::fits(&entry);
     b.append(&entry);
     let d = adw::AlertDialog::new(Some(&f("Delete {server}?", &[("server", &name)])), Some(if running { t("The server is removed from Crafty (it will be stopped first). This can't be undone.") } else { t("The server is removed from Crafty. This can't be undone.") }));
     d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
@@ -1209,6 +1210,7 @@ fn power_dialog(pg: &Rc<Page>, action: Power) {
     let b = vbox(12);
     let delay = Rc::new(Cell::new(0i64));
     let note = gtk::Entry::builder().placeholder_text(t("e.g. Updating plugins")).build();
+    crate::ui::hint::fits(&note);
     if can_warn {
         b.append(&label(t("When"), &["heading"]));
         let note_box = vbox(6);
@@ -1312,6 +1314,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     top.append(&search_btn);
     col.append(&top);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search the console")).margin_start(12).margin_end(12).visible(false).build();
+    crate::ui::hint::fits(&search);
     col.append(&search);
     let count = label("", &["dim-label", "caption"]);
     count.set_margin_start(16);
@@ -1344,6 +1347,7 @@ fn console_tab(pg: &Rc<Page>) -> gtk::Widget {
     input_row.set_margin_start(12);
     input_row.set_margin_end(12);
     let entry = gtk::Entry::builder().placeholder_text(t("Command, without /")).hexpand(true).build();
+    crate::ui::hint::fits(&entry);
     entry.add_css_class("mono");
     entry.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
     let send = gtk::Button::from_icon_name("mail-send-symbolic");
@@ -1850,6 +1854,7 @@ fn restore_dialog(pg: &Rc<Page>, config: &BackupConfig) {
     b.append(&list_box);
     let picked: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let typed = gtk::Entry::builder().placeholder_text(t("Backup file name")).visible(false).build();
+    crate::ui::hint::fits(&typed);
     b.append(&typed);
     // Save the picked archive on the phone instead of restoring it (Crafty 4.4+).
     let download = gtk::Button::new();
@@ -1871,6 +1876,7 @@ fn restore_dialog(pg: &Rc<Page>, config: &BackupConfig) {
     let running = ctx.stats.borrow().as_ref().map(|s| s.running).unwrap_or(false);
     b.append(&label(if running { t("The server is stopped first. Everything since this backup is lost. Type RESTORE to confirm.") } else { t("Everything since this backup is lost. Type RESTORE to confirm.") }, &["error-text", "caption"]));
     let confirm_e = gtk::Entry::builder().placeholder_text("RESTORE").build();
+    crate::ui::hint::fits(&confirm_e);
     b.append(&confirm_e);
     let d = adw::AlertDialog::new(Some(&f("Restore from {name}", &[("name", &config.name)])), None);
     let sw = gtk::ScrolledWindow::builder().child(&b).propagate_natural_height(true).max_content_height(420).hscrollbar_policy(gtk::PolicyType::Never).build();

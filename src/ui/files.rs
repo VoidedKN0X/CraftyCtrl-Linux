@@ -343,6 +343,7 @@ fn name_dialog(parent: &impl IsA<gtk::Widget>, title: &str, hint: &str, initial:
     d.set_default_response(Some("ok"));
     d.set_close_response("cancel");
     let entry = adw::EntryRow::builder().title(hint).text(initial).activates_default(true).build();
+    crate::ui::hint::fits(&entry);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     list.append(&entry);
     let err = label("", &["error-text", "caption"]);

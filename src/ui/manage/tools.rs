@@ -446,6 +446,7 @@ struct Viewer {
 fn viewer(base: &Rc<Base>, file: LogFile) {
     let content = vbox(6);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search this log")).margin_start(12).margin_end(12).margin_top(8).build();
+    crate::ui::hint::fits(&search);
     content.append(&search);
     let filters = hbox(8);
     filters.set_margin_start(12);

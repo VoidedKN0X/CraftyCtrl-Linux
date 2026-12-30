@@ -765,6 +765,7 @@ fn broadcast_dialog(st: &Rc<State>) {
     let b = vbox(10);
     b.append(&label(&f("Sends a chat message to every running server ({count} now).", &[("count", &running)]), &["dim-label"]));
     let entry = gtk::Entry::builder().placeholder_text(t("Message")).activates_default(true).build();
+    crate::ui::hint::fits(&entry);
     b.append(&entry);
     let d = adw::AlertDialog::new(Some(t("Broadcast")), None);
     d.set_extra_child(Some(&b));

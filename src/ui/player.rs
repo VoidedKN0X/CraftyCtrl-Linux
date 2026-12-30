@@ -79,6 +79,7 @@ pub fn sheet(ctx: &Rc<Ctx>, fixed_name: Option<String>) {
     col.append(&ctrl_label(t("Message")));
     let msg_row = hbox(8);
     let message = gtk::Entry::builder().placeholder_text(t("Whisper to this player")).hexpand(true).build();
+    crate::ui::hint::fits(&message);
     let send = button(t("Send"), Some("mail-send-symbolic"), |_| {});
     send.add_css_class("flat");
     send.set_sensitive(false);
@@ -122,6 +123,7 @@ pub fn sheet(ctx: &Rc<Ctx>, fixed_name: Option<String>) {
     // Moderation
     col.append(&ctrl_label(t("Moderation")));
     let reason = gtk::Entry::builder().placeholder_text(t("Reason (optional)")).build();
+    crate::ui::hint::fits(&reason);
     col.append(&reason);
     let mods = flow();
     // Asks first, then runs.

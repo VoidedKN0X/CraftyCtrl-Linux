@@ -270,6 +270,7 @@ fn push_group(win: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
         return g;
     }
     let server = adw::EntryRow::builder().title(t("ntfy server")).text(&p.ntfy_server).show_apply_button(true).build();
+    crate::ui::hint::fits(&server);
     server.set_input_purpose(gtk::InputPurpose::Url);
     {
         let w = win.clone();

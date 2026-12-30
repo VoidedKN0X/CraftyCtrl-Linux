@@ -293,6 +293,7 @@ fn properties_page(base: Rc<Base>) -> adw::NavigationPage {
     top.set_margin_top(8);
     content.append(&top);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search settings")).margin_start(12).margin_end(12).margin_top(4).margin_bottom(4).visible(false).build();
+    crate::ui::hint::fits(&search);
     // (On its side with the keyboard open the field you type in needs the place.)
     let search_room = vbox(0);
     search_room.append(&search);

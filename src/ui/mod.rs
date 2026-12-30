@@ -30,6 +30,7 @@ pub mod settings;
 pub mod sheet;
 pub mod title_slot;
 pub mod touchtext;
+pub mod hint;
 pub mod widgets;
 pub mod window;
 pub mod you;

@@ -784,6 +784,7 @@ pub async fn verify_user(win: &Window, title: &str, subtitle: &str) -> bool {
     let (tx, rx) = async_channel::bounded::<bool>(1);
     let b = vbox(10);
     let entry = gtk::PasswordEntry::builder().placeholder_text(t("Enter your PIN")).build();
+    crate::ui::hint::fits(&entry);
     if pin {
         b.append(&entry);
     }
