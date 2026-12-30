@@ -4,6 +4,10 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.36 (2026-12-30)
+
+With large text, the grey hint in an empty field stays whole: its letters get smaller or its text is shorter; before, its end was cut off. With large text, the menus of a server and of a file no longer go over the edge of the screen, so their longest line can be read to its end; a setting's long value stands whole below its name; and so do the name of the open tab on a server's page and the label above a figure. The last line of a scheduled task takes up to three lines, so you can read what it does. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.35 with a PIN, PIN changed, after a restart the old one is refused and the new one opens, and the menus of a server and a file, the host page and the schedules opened. On a PC with the phone's system: every page in German and French at twice the text size, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
+
 ## v1.0.35 (2026-12-30)
 
 When the phone asks for the keyring's password while the app is locked, you can type your PIN meanwhile: the page says that it waits and opens by itself once you've answered. With large text, the names of servers, users and roles stay whole, and a server's players and memory go on in a second line; before, a few letters were left of a name. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.34 with a PIN, a wrong PIN refused, PIN changed, after a restart the old one is refused and the new one opens. On a PC with the phone's system: a wrong and the right PIN, the PIN typed while the keyring's question is up, the lists in German at twice the text size, and 100 starts with and without a PIN. Not tried: turning the phone itself, a real finger.
