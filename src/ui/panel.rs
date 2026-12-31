@@ -282,6 +282,9 @@ fn server_perm_label(p: &str) -> &'static str {
     }
 }
 
+/// A limit whose field holds no whole number: the draft can't be saved then (-1 = no limit).
+const WRONG: i64 = -2;
+
 /// What the user editor holds while it is open.
 #[derive(Clone)]
 struct UserDraft {
@@ -311,6 +314,8 @@ impl UserDraft {
             Some(t("3 to 20 characters: lower-case letters, digits and _"))
         } else if (self.id.is_none() || !self.password.is_empty()) && self.password.chars().count() < 8 {
             Some(t("At least 8 characters"))
+        } else if self.permissions.iter().any(|p| self.limits.get(p) == Some(&WRONG)) {
+            Some(t("Enter a whole number"))
         } else {
             None
         }
@@ -580,7 +585,7 @@ impl Users {
                 lr.set_input_purpose(gtk::InputPurpose::Digits);
                 lr.set_tooltip_text(Some(t("No limit")));
                 lr.set_visible(on);
-                let (dr, lr2) = (draft.clone(), lr.clone());
+                let (dr, lr2, rc) = (draft.clone(), lr.clone(), recheck.clone());
                 pg.add(&switch_row(perm_label(p), None, None, on, move |now| {
                     let mut d = dr.borrow_mut();
                     d.permissions.retain(|x| *x != p);
@@ -588,11 +593,16 @@ impl Users {
                         d.permissions.push(p);
                     }
                     lr2.set_visible(now);
+                    drop(d);
+                    rc();
                 }));
-                let dr = draft.clone();
+                let (dr, rc) = (draft.clone(), recheck.clone());
                 lr.connect_changed(move |e| {
-                    if let Some(v) = filtered(e, |s| s.chars().filter(|c| c.is_ascii_digit()).take(6).collect()) {
-                        dr.borrow_mut().limits.insert(p, v.parse().unwrap_or(-1));
+                    if let Some(v) = filtered(e, |s| s.chars().filter(|c| crate::ui::manage::number_char(*c)).take(6).collect()) {
+                        let n = if v.is_empty() { -1 } else { v.parse::<u32>().map_or(WRONG, i64::from) };
+                        if n == WRONG { e.add_css_class("error") } else { e.remove_css_class("error") }
+                        dr.borrow_mut().limits.insert(p, n);
+                        rc();
                     }
                 });
                 pg.add(&lr);

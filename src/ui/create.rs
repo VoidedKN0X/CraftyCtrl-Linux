@@ -15,6 +15,7 @@ use crate::api::models::ServerSummary;
 use crate::i18n::{f, t};
 use crate::rt;
 use crate::ui::ctrl::*;
+use crate::ui::manage::number_char;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
@@ -331,13 +332,13 @@ fn build(win: &Window) -> Rc<Form> {
     for e in [&form.mem_min, &form.mem_max] {
         let fm = form.clone();
         e.connect_changed(move |e| {
-            digits_filter(e, |c| c.is_ascii_digit() || c == '.' || c == ',', 5);
+            digits_filter(e, number_char, 5);
             fm.validate();
         });
     }
     let fm = form.clone();
     form.port.connect_changed(move |e| {
-        digits_filter(e, |c| c.is_ascii_digit(), 5);
+        digits_filter(e, number_char, 5);
         fm.validate();
     });
     let fm = form.clone();

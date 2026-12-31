@@ -206,11 +206,17 @@ pub(crate) fn boxed() -> gtk::ListBox {
     l
 }
 
-/// Keeps only digits (and '-' when [minus]) in a text field as it's typed.
-pub(crate) fn digits_only(e: &impl IsA<gtk::Editable>, minus: bool) {
+/// What a number field takes while typing. A sign, dot or comma stays (and is marked as wrong where it doesn't
+/// belong): dropping it would turn 1.5 into 15.
+pub(crate) fn number_char(c: char) -> bool {
+    c.is_ascii_digit() || "-.,".contains(c)
+}
+
+/// Keeps letters and spaces out of a number field as it's typed.
+pub(crate) fn digits_only(e: &impl IsA<gtk::Editable>) {
     e.connect_changed(move |e| {
         let s = e.text();
-        let clean: String = s.chars().filter(|c| c.is_ascii_digit() || (minus && *c == '-')).collect();
+        let clean: String = s.chars().filter(|c| number_char(*c)).collect();
         if clean != s.as_str() {
             e.set_text(&clean);
         }
@@ -639,7 +645,7 @@ impl Props {
             }
             K::Int => {
                 let e = gtk::Entry::builder().text(&value).input_purpose(gtk::InputPurpose::Number).build();
-                digits_only(&e, true);
+                digits_only(&e);
                 let s = set.clone();
                 e.connect_changed(move |e| s(e.text().to_string()));
                 b.append(&e);

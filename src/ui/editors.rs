@@ -13,6 +13,7 @@ use crate::i18n::{f, t};
 use crate::ui::ctrl::{ctrl_label, text_above};
 use crate::ui::ctx::Ctx;
 use crate::ui::files::{keep_alive, weak};
+use crate::ui::manage::number_char;
 use crate::ui::widgets::{chips, clear, hbox, label, sheet, vbox};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -219,7 +220,7 @@ pub fn task_editor(ctx: &Rc<Ctx>, existing: Option<ScheduledTask>, preset: Optio
     c.append(&timing_area);
 
     let delay = field(t("Delay before running (seconds)"), &state.delay, false);
-    limit(&delay, 5, |c| c.is_ascii_digit(), true);
+    limit(&delay, 5, number_char, true);
     c.append(&boxed(&[delay.upcast_ref()]));
     let enabled = switch(t("Enabled"), ex.map(|e| e.enabled).unwrap_or(true));
     let one_time = switch(t("Run once, then delete"), ex.map(|e| e.one_time).unwrap_or(false));
@@ -336,7 +337,7 @@ impl TaskForm {
                 let w = Rc::downgrade(self);
                 every.connect_changed(move |e| {
                     let text = e.text();
-                    let fixed: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
+                    let fixed: String = text.chars().filter(|c| number_char(*c)).collect();
                     if fixed != text.as_str() {
                         e.set_text(&fixed);
                         return;
@@ -481,7 +482,7 @@ pub fn backup_editor(ctx: &Rc<Ctx>, config: BackupConfig) {
     let name = field(t("Name"), &config.name, false);
     limit(&name, 64, |_| true, false);
     let keep = field(t("Backups to keep"), &config.max_backups.map(|x| x.to_string()).unwrap_or_else(|| "0".into()), false);
-    limit(&keep, 4, |c| c.is_ascii_digit(), true);
+    limit(&keep, 4, number_char, true);
     c.append(&boxed(&[name.upcast_ref(), keep.upcast_ref()]));
     c.append(&label(t("Older backups are deleted beyond this. 0 keeps them all."), &["dim-label", "caption"]));
     let compress = switch(t("Compress backups"), config.compress);
@@ -504,7 +505,7 @@ pub fn backup_editor(ctx: &Rc<Ctx>, config: BackupConfig) {
             let (Some(name), Some(keep)) = (name.upgrade(), keep.upgrade()) else { return None };
             if name.text().trim().chars().count() < 3 {
                 Some(t("Name needs at least 3 characters"))
-            } else if keep.text().parse::<i64>().is_err() {
+            } else if keep.text().parse::<u32>().is_err() {
                 Some(t("Enter how many backups to keep (0 = keep all)"))
             } else {
                 None

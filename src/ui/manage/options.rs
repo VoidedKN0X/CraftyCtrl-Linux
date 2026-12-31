@@ -71,7 +71,20 @@ struct Form {
 }
 
 fn num(e: &adw::EntryRow) -> Option<i64> {
-    e.text().trim().parse().ok()
+    e.text().trim().parse().ok().filter(|n| *n >= 0)
+}
+
+/// Marks a number field that holds no whole number, or that was emptied; true when it's wrong.
+fn mark(e: &adw::EntryRow, was: Option<i64>) -> bool {
+    let wrong = e.is_visible() && num(e).is_none() && (was.is_some() || !e.text().trim().is_empty());
+    if wrong {
+        e.add_css_class("error");
+        e.set_tooltip_text(Some(t("Enter a whole number")));
+    } else {
+        e.remove_css_class("error");
+        e.set_tooltip_text(None);
+    }
+    wrong
 }
 
 impl Options {
@@ -116,7 +129,7 @@ impl Options {
         let numrow = |title: &str, v: Option<i64>| {
             let e = entry_row(title, &v.map(|x| x.to_string()).unwrap_or_default());
             e.set_input_purpose(gtk::InputPurpose::Digits);
-            digits_only(&e, false);
+            digits_only(&e);
             e
         };
         let sw = |title: &str, sub: &str, on: bool| switch_row(title, Some(sub), None, on, |_| {});
@@ -269,7 +282,7 @@ impl Options {
         };
         let port_text = form.port.text();
         let port_error = match port_text.trim().parse::<i64>() {
-            _ if port_text.trim().is_empty() => None,
+            _ if port_text.trim().is_empty() && c.server_port.is_none() => None,
             Err(_) => Some(t("Enter a number")),
             Ok(p) if !(1..=65535).contains(&p) => Some("1–65535"),
             Ok(_) => None,
@@ -280,6 +293,7 @@ impl Options {
         if let Some(e) = port_error {
             form.port.set_tooltip_text(Some(e));
         }
+        let wrong = [(&form.delay, c.auto_start_delay), (&form.timeout, c.shutdown_timeout), (&form.logs_days, c.logs_delete_after)].map(|(e, was)| mark(e, was)).contains(&true);
 
         // The start command with the memory fields applied, shown in its field.
         let final_cmd = match (min_n, max_n) {
@@ -338,7 +352,7 @@ impl Options {
         }
 
         let saving = self.saving.get();
-        let can_save = !m.is_empty() && mem_error.is_none() && port_error.is_none() && !saving;
+        let can_save = !m.is_empty() && mem_error.is_none() && port_error.is_none() && !wrong && !saving;
         form.save.set_sensitive(can_save);
         form.save_spin.set_visible(saving);
         form.save_label.set_label(&if m.is_empty() { t("No changes").to_string() } else { plural(m.len() as i64, "Save {n} change", "Save {n} changes", &[]) });
