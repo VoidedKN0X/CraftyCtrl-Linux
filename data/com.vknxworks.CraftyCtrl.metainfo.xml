@@ -91,6 +91,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.38" date="2026-12-31">
+      <description>
+        <p>A number is saved as you type it, or not at all. In a server's options and in the limits of a user the app dropped signs it didn't expect, so 1.5 became 15 without a word. A number that isn't whole, or that you leave empty where one is needed, is now marked in red and can't be saved.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.38</url>
+    </release>
     <release version="1.0.37" date="2026-12-30">
       <description>
         <p>"Forgot PIN?" now erases only once your phone's keyring is open. The keyring can ask for its password first, and that question can stay up for two minutes; before, your panels and settings were already deleted while it waited (found by reading). Close the question, leave it unanswered or answer the phone's own question with no, and nothing is touched: the page says the lock is still on. With large text on a narrow screen, the button "Support CraftyCtrl" takes two lines and no longer makes the page wider than the screen. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.36 with a PIN, a wrong PIN refused, the right one opens, five locked starts in a row, and "Forgot PIN?" to its end. On a PC with the phone's system: every file compared before and after for each of those answers, and the pages in German and French on a window 360 px wide.</p>

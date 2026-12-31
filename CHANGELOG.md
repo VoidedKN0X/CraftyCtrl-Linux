@@ -4,6 +4,15 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.38 (2026-12-31)
+
+**Fixed:** **A number is saved as you type it, or not at all.** In a server's options and in the limits of a user the app dropped signs it didn't expect, so 1.5 became 15 without a word. A number that isn't whole, or that you leave empty where one is needed, is now marked in red and can't be saved.
+
+- The same goes for the delay of a task, the number of backups to keep and the port of a new server.
+- The app could, rarely, close by itself while a window to choose or save a file closed (a fault in GTK). It no longer does.
+
+Tested on a PC with the phone's system against a stand-in panel: the number fields with a whole number and with 1.5, 2,5 or nothing in them, with what reached the panel read back; tasks, backups, users and roles edited, a backup restored, the file menus. On a Fairphone 6: the update from 1.0.37 with a PIN, a wrong and the right PIN, and locking again.
+
 ## v1.0.37 (2026-12-30)
 
 "Forgot PIN?" now erases only once your phone's keyring is open. The keyring can ask for its password first, and that question can stay up for two minutes; before, your panels and settings were already deleted while it waited (found by reading). Close the question, leave it unanswered or answer the phone's own question with no, and nothing is touched: the page says the lock is still on. With large text on a narrow screen, the button "Support CraftyCtrl" takes two lines and no longer makes the page wider than the screen. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.36 with a PIN, a wrong PIN refused, the right one opens, five locked starts in a row, and "Forgot PIN?" to its end. On a PC with the phone's system: every file compared before and after for each of those answers, and the pages in German and French on a window 360 px wide.
