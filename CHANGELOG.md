@@ -4,6 +4,24 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.40 (2027-01-01)
+
+**Fixed:** **Schedules for a backup, restart, start or stop that you made or changed in CraftyCtrl never ran.** Crafty showed them, but the app had left out the command Crafty needs. New ones now run.
+
+**Please look at your schedules, above all at the backups.** One that lacks its command now says "Doesn't run" and has a Repair button. Nothing is changed until you confirm it.
+
+- Changing a schedule could delete it without a word (in Crafty 4.10.3 and newer). The app now sends all of its values, reads the schedule back afterwards and only then says "Schedule saved". If Crafty deleted or changed it, the editor says so and keeps what you entered.
+- "Every 3 days at 04:00" opens as what it is, no longer as "Daily at". What you don't touch in the editor stays as it was.
+- Turning a task that runs after another task off and on no longer loses that other task. Crafty 4.10.3 to 4.10.5 themselves delete such a task when it is turned on; the app then makes it anew. It gets a new number: if a third task runs after that one, link it again in Crafty's web panel.
+- "Run now" also works for a schedule that lacks its command.
+- A schedule whose backup profile isn't there any more says so, and you can choose another profile.
+- A schedule that someone else deleted in the meantime: the app says that it isn't in Crafty any more and loads the list again.
+- On Crafty 4.11, a server without schedules no longer shows an error instead of an empty list.
+- If the connection drops while the schedules load, the app says so instead of leaving some out.
+- Repeats and cron lines that Crafty can't plan are refused with the reason.
+
+Tested with Crafty's own program (4.4.0, 4.10.2, 4.10.3 and 4.11.2) and a made-up server on a PC: every kind of schedule made, saved untouched, each of its values changed, turned off and on, each time compared with what Crafty had afterwards. A backup schedule as the earlier app made it didn't start a backup; once repaired it did, and so did a new one. The pages on a PC in the phone's system, against a stand-in panel and against Crafty 4.11.2 and 4.10.3.
+
 ## v1.0.39 (2027-01-01)
 
 **Fixed:** **Long German words break where a syllable ends**, and no longer one or two letters before their end ("Serverwarnunge-n").
