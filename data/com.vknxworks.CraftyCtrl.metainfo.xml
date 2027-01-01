@@ -91,6 +91,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.39" date="2027-01-01">
+      <description>
+        <p>Long German words break where a syllable ends, and no longer one or two letters before their end ("Serverwarnunge-n").</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/CraftyCtrl-Linux/releases/tag/v1.0.39</url>
+    </release>
     <release version="1.0.38" date="2026-12-31">
       <description>
         <p>A number is saved as you type it, or not at all. In a server's options and in the limits of a user the app dropped signs it didn't expect, so 1.5 became 15 without a word. A number that isn't whole, or that you leave empty where one is needed, is now marked in red and can't be saved.</p>

@@ -4,6 +4,16 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.39 (2027-01-01)
+
+**Fixed:** **Long German words break where a syllable ends**, and no longer one or two letters before their end ("Serverwarnunge-n").
+
+- The processor's speed has a decimal comma in Dutch, French and German.
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+
+Tested on a PC in the phone's system with a stand-in panel (PIN after a damaged and a missing lock file, locked starts from cold, all pages in German with larger text, the processor's speed). On a Fairphone 6: the update from 1.0.38 with a PIN, a wrong and the right one, locked again when covered. Not tried: a real Crafty panel.
+
 ## v1.0.38 (2026-12-31)
 
 **Fixed:** **A number is saved as you type it, or not at all.** In a server's options and in the limits of a user the app dropped signs it didn't expect, so 1.5 became 15 without a word. A number that isn't whole, or that you leave empty where one is needed, is now marked in red and can't be saved.
