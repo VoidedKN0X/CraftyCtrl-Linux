@@ -446,6 +446,17 @@ impl TaskAction {
             TaskAction::Stop => t("Stop server"),
         }
     }
+    /// What Crafty runs for it: a schedule's "command" alone decides, its "action" is never looked at.
+    /// None for a console command, which is its own.
+    pub fn runs(&self) -> Option<&'static str> {
+        match self {
+            TaskAction::Command => None,
+            TaskAction::Backup => Some("backup_server"),
+            TaskAction::Restart => Some("restart_server"),
+            TaskAction::Start => Some("start_server"),
+            TaskAction::Stop => Some("stop_server"),
+        }
+    }
     pub fn of(raw: &str) -> Option<TaskAction> {
         match raw.to_lowercase().as_str() {
             "command" | "custom_command" => Some(TaskAction::Command),
@@ -456,6 +467,21 @@ impl TaskAction {
             _ => None,
         }
     }
+}
+
+/// What became of a schedule that was sent, read back from Crafty.
+pub enum Saved {
+    Yes,
+    /// Crafty has something else now.
+    Differs,
+    /// Crafty threw it away.
+    Gone,
+    /// It was gone before anything was sent: someone deleted it elsewhere.
+    NotThere,
+    /// Stored, but this Crafty can't repeat so seldom: it won't run. With the schedule, when it is a new one.
+    TooLong(Option<Box<ScheduledTask>>),
+    /// Sent without an error, but it couldn't be read back.
+    Unchecked,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -474,6 +500,8 @@ pub struct ScheduledTask {
     pub cron_string: Option<String>,
     pub one_time: bool,
     pub delay: i64,
+    /// The task a "reaction" runs after.
+    pub parent: Option<i64>,
 }
 
 fn human_action(action: &str) -> String {
@@ -505,6 +533,44 @@ impl ScheduledTask {
         TaskAction::of(&self.action)
     }
 
+    /// The command it lacks to do what it says; CraftyCtrl up to 1.0.39 left it out.
+    pub fn lacks(&self) -> Option<&'static str> {
+        self.kind().and_then(|k| k.runs()).filter(|r| self.command.as_deref() != Some(*r))
+    }
+
+    /// A backup of a profile that isn't there any more, as far as [backups] says: Crafty can't run it.
+    pub fn lost_profile(&self, backups: &[BackupConfig]) -> bool {
+        self.kind() == Some(TaskAction::Backup) && self.action_id.is_some() && !backups.is_empty() && backups.iter().all(|b| b.id.is_some() && b.id != self.action_id)
+    }
+
+    /// Every value as Crafty has it, for a change. Crafty schedules from what it gets and not from what it has: an edit
+    /// without "start_time" makes it delete the schedule (4.10.3 and newer), one without "interval_type" takes a reaction's parent.
+    pub fn whole(&self) -> Obj {
+        let mut m = Obj::new();
+        m.insert("name".into(), self.name.clone().into());
+        m.insert("enabled".into(), self.enabled.into());
+        m.insert("action".into(), self.action.clone().into());
+        m.insert("command".into(), self.command.clone().into());
+        m.insert("one_time".into(), self.one_time.into());
+        m.insert("delay".into(), self.delay.into());
+        m.insert("interval".into(), self.interval.unwrap_or(1).into());
+        m.insert("interval_type".into(), self.interval_type.clone().unwrap_or_default().into());
+        m.insert("start_time".into(), self.start_time.clone().unwrap_or_else(|| "00:00".into()).into());
+        m.insert("cron_string".into(), self.cron_string.clone().unwrap_or_default().into());
+        m.insert("parent".into(), self.parent.filter(|_| self.interval_type.as_deref() == Some("reaction")).into());
+        // Crafty before 4.5 refuses the key; without one it takes the server's default backup.
+        if let Some(a) = &self.action_id {
+            m.insert("action_id".into(), a.clone().into());
+        }
+        m
+    }
+
+    /// Whether this is what was [sent].
+    pub fn is(&self, sent: &Obj) -> bool {
+        let here = self.whole();
+        sent.iter().all(|(k, v)| here.get(k) == Some(v))
+    }
+
     pub fn from(o: &Obj) -> Option<Self> {
         let id = s(o, "schedule_id").or_else(|| s(o, "id"))?;
         let action = s(o, "action").unwrap_or_default();
@@ -522,6 +588,7 @@ impl ScheduledTask {
             cron_string: meaningful(s(o, "cron_string")),
             one_time: b(o, "one_time").unwrap_or(false),
             delay: int(o, "delay").unwrap_or(0),
+            parent: int(o, "parent"),
             action,
         })
     }
@@ -535,7 +602,8 @@ impl ScheduledTask {
             return t("Runs after another task").into();
         }
         let interval = meaningful(s(o, "interval"));
-        let at = meaningful(s(o, "start_time"));
+        // Crafty looks at the time for days only; for the others it keeps a "00:00" nobody chose.
+        let at = meaningful(s(o, "start_time")).filter(|_| !matches!(kind.as_deref(), Some("hours" | "minutes")));
         let base = match (&interval, &kind) {
             (Some(i), Some(k)) => every_label(i, k),
             (None, Some(k)) => {

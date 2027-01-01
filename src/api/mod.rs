@@ -388,7 +388,7 @@ impl Api {
                 let code = r.status().as_u16();
                 Ok((code, r.text().await.unwrap_or_default()))
             }
-            Err(e) => Ok((0, f("Network error: {error}", &[("error", &network_error(&e).message)]))),
+            Err(e) => Ok((0, network_error(&e).message)),
         }
     }
 
@@ -627,12 +627,17 @@ impl Api {
         const GAP: usize = 60;
         let mut found = vec![];
         let mut works = false;
+        let mut refused = false;
         let mut start = 1;
         let mut highest = 0;
         while start <= MAX && start <= highest + GAP {
             let futs: Vec<_> = (start..start + BATCH).map(|n| async move { (n, self.get_raw(&format!("/servers/{id}/tasks/{n}"), true).await) }).collect();
             for (n, r) in futures_util::future::join_all(futs).await {
                 let (code, body) = r?;
+                // (No answer: the list would be short of this one without a word.)
+                if code == 0 {
+                    return Err(CraftyError::new(0, "NETWORK", body));
+                }
                 if code == 200 {
                     let Ok(root) = serde_json::from_str::<Value>(&body) else { continue };
                     let Some(ro) = root.as_object() else { continue };
@@ -650,28 +655,121 @@ impl Api {
                     }
                 } else if body.contains("DoesNotExist") {
                     works = true;
-                } else if code == 401 {
+                } else if code == 401 || code == 403 {
                     let o: Option<Value> = serde_json::from_str(&body).ok();
-                    return Err(self.noted(error_of(code, o.as_ref().and_then(|v| v.as_object()), None)));
+                    let e = error_of(code, o.as_ref().and_then(|v| v.as_object()), None);
+                    // (NOT_AUTHORIZED: no right to see schedules, and since 4.11 also "there is none with this number".)
+                    if code == 401 || e.access_denied() {
+                        return Err(self.noted(e));
+                    }
+                    refused = true;
                 }
             }
             start += BATCH;
         }
         found.sort_by_key(|t0| t0.id.parse::<i64>().unwrap_or(i64::MAX));
+        if !works && refused {
+            if !self.sees_all().await {
+                return Err(CraftyError::new(403, "NO_SCHEDULES", t("Crafty shows no schedules: there are none, or this sign-in may not see them.")));
+            }
+            works = true;
+        }
         Ok(works.then_some(found))
     }
 
-    pub async fn create_task(&self, id: &str, fields: Value) -> R<()> {
-        self.post(&format!("/servers/{id}/tasks"), Some(fields)).await.map(|_| ())
+    /// A superuser signed in with a password: nothing is kept from them. (An API key can have fewer rights than its user.)
+    async fn sees_all(&self) -> bool {
+        use base64::Engine;
+        let payload = self.current_token().and_then(|k| k.split('.').nth(1).and_then(|p| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(p).ok()));
+        let Some(Ok(Value::Object(payload))) = payload.map(|p| serde_json::from_slice(&p)) else { return false };
+        if payload.contains_key("token_id") {
+            return false;
+        }
+        let Ok(me) = self.get("/users/@me").await else { return false };
+        me.get("data").and_then(|d| d.as_object()).and_then(|d| b(d, "superuser")) == Some(true)
     }
-    pub async fn update_task(&self, id: &str, task: &str, fields: Value) -> R<()> {
-        self.patch(&format!("/servers/{id}/tasks/{task}"), fields).await.map(|_| ())
+
+    /// One schedule; None when Crafty doesn't have it. Only the list can tell: a 403 may also be a session that ended.
+    async fn task(&self, id: &str, task: &str) -> R<Option<ScheduledTask>> {
+        let (code, body) = self.get_raw(&format!("/servers/{id}/tasks/{task}"), true).await?;
+        if code == 0 {
+            return Err(CraftyError::new(0, "NETWORK", body));
+        }
+        if code == 403 || code == 404 || body.contains("DoesNotExist") {
+            return Ok(self.tasks(id).await?.into_iter().find(|x| x.id == task));
+        }
+        let root: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
+        let ro = root.as_object().filter(|_| code == 200);
+        let t0 = ro.and_then(|ro| ScheduledTask::from(obj(ro, "data").unwrap_or(ro)));
+        t0.map(Some).ok_or_else(|| self.noted(error_of(code, root.as_object(), None)))
     }
+
+    /// The newest schedule that is what was [sent].
+    async fn made(&self, id: &str, sent: &Obj) -> R<Option<ScheduledTask>> {
+        Ok(self.tasks(id).await?.into_iter().rev().find(|x| x.is(sent)))
+    }
+
+    /// Makes or changes a schedule and reads it back: Crafty answers "ok" too when it threw the schedule away.
+    pub async fn save_task(&self, id: &str, existing: Option<&str>, fields: Obj) -> R<Saved> {
+        if let Some(x) = existing {
+            if self.task(id, x).await?.is_none() {
+                return Ok(Saved::NotThere);
+            }
+        }
+        self.send_task(id, existing, fields).await
+    }
+
+    async fn send_task(&self, id: &str, existing: Option<&str>, fields: Obj) -> R<Saved> {
+        // Crafty up to 4.10.2 fails on these after it stored them; newer ones take them.
+        let long = match s(&fields, "interval_type").as_deref() {
+            Some("hours") => int(&fields, "interval") > Some(23),
+            Some("minutes") => int(&fields, "interval") > Some(59),
+            _ => false,
+        };
+        let there = match existing {
+            Some(x) => {
+                match self.patch(&format!("/servers/{id}/tasks/{x}"), Value::Object(fields.clone())).await {
+                    Err(e) if long && e.code == 500 => return Ok(Saved::TooLong(None)),
+                    r => r?,
+                };
+                self.task(id, x).await
+            }
+            None => {
+                let v = match self.post(&format!("/servers/{id}/tasks"), Some(Value::Object(fields.clone()))).await {
+                    Err(e) if long && e.code == 500 => return Ok(Saved::TooLong(self.made(id, &fields).await.ok().flatten().map(Box::new))),
+                    r => r?,
+                };
+                let data = v.get("data").and_then(|d| d.as_object());
+                match data.and_then(|d| s(d, "schedule_id")) {
+                    Some(x) => self.task(id, &x).await,
+                    // It gives no number for one it threw away, nor for one that is off.
+                    None if data.is_some_and(|d| d.contains_key("schedule_id")) && b(&fields, "enabled") == Some(true) && s(&fields, "interval_type").as_deref() != Some("reaction") => Ok(None),
+                    None => self.made(id, &fields).await,
+                }
+            }
+        };
+        Ok(match there {
+            Ok(Some(t0)) if t0.is(&fields) => Saved::Yes,
+            Ok(Some(_)) => Saved::Differs,
+            Ok(None) => Saved::Gone,
+            Err(_) => Saved::Unchecked,
+        })
+    }
+
+    /// Changes [what] of a schedule and sends the rest as Crafty has it now.
+    pub async fn change_task(&self, id: &str, task: &ScheduledTask, what: impl Fn(&mut ScheduledTask)) -> R<Saved> {
+        let Some(mut now) = self.task(id, &task.id).await? else { return Ok(Saved::NotThere) };
+        what(&mut now);
+        let saved = self.send_task(id, Some(&task.id), now.whole()).await?;
+        // Crafty 4.10.3 to 4.10.5 delete a reaction when it is turned on, whatever is sent; a new one they take.
+        if matches!(saved, Saved::Gone) && now.interval_type.as_deref() == Some("reaction") {
+            return self.send_task(id, None, now.whole()).await;
+        }
+        Ok(saved)
+    }
+
     pub async fn delete_task(&self, id: &str, task: &str) -> R<()> {
         self.delete(&format!("/servers/{id}/tasks/{task}"), None).await.map(|_| ())
-    }
-    pub async fn set_task_enabled(&self, id: &str, task: &str, enabled: bool) -> R<()> {
-        self.update_task(id, task, json!({"enabled": enabled})).await
     }
     pub async fn run_task(&self, id: &str, task: &str) -> R<()> {
         self.post(&format!("/servers/{id}/tasks/{task}/run"), None).await.map(|_| ())

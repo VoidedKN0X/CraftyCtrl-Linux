@@ -28,6 +28,9 @@ impl<T> Default for Loadable<T> {
     }
 }
 
+/// Under [Saved::TooLong].
+pub const TOO_LONG: &str = "This version of Crafty can repeat at most every 59 minutes or 23 hours. The schedule was kept, but it won't run like this.";
+
 pub struct Ctx {
     pub win: Window,
     pub api: Api,
@@ -223,26 +226,24 @@ impl Ctx {
 
     // ---------- Schedules and backup settings ----------
 
-    /// Creates a task when [existing] is None, otherwise updates it; [done] runs on success.
-    pub fn save_task(self: &Rc<Self>, existing: Option<ScheduledTask>, fields: Value, done: impl Fn() + 'static) {
+    /// Creates a task when [existing] is None, otherwise updates it; [done] hears what Crafty has now.
+    pub fn save_task(self: &Rc<Self>, existing: Option<String>, fields: Obj, done: impl Fn(Saved) + 'static) {
         if self.saving.replace(true) {
             return;
         }
         let me = self.clone();
         rt::spawn_local(async move {
             let (api, id, ex) = (me.api.clone(), me.id.clone(), existing.clone());
-            let r = rt::run(async move {
-                match ex {
-                    None => api.create_task(&id, fields).await,
-                    Some(t0) => api.update_task(&id, &t0.id, fields).await,
-                }
-            })
-            .await;
+            let r = rt::run(async move { api.save_task(&id, ex.as_deref(), fields).await }).await;
             me.saving.set(false);
             match r {
-                Ok(()) => {
-                    me.toast(if existing.is_none() { t("Schedule created") } else { t("Schedule saved") });
-                    done();
+                Ok(saved) => {
+                    match &saved {
+                        Saved::Yes => me.toast(if existing.is_none() { t("Schedule created") } else { t("Schedule saved") }),
+                        Saved::Unchecked => me.toast(t("Crafty took the change, but the schedule couldn't be read back. Check the list.")),
+                        _ => {}
+                    }
+                    done(saved);
                     me.load_tasks();
                 }
                 Err(e) => me.toast(&e.message),
@@ -280,14 +281,59 @@ impl Ctx {
         };
         swap(self, enabled, &task.id);
         let me = self.clone();
-        let tid = task.id.clone();
+        let task = task.clone();
         rt::spawn_local(async move {
-            let (api, id, t2) = (me.api.clone(), me.id.clone(), tid.clone());
-            if let Err(e) = rt::run(async move { api.set_task_enabled(&id, &t2, enabled).await }).await {
-                swap(&me, !enabled, &tid);
-                me.changed("tasks");
-                me.toast(&e.message);
+            let (api, id, t2) = (me.api.clone(), me.id.clone(), task.clone());
+            match rt::run(async move { api.change_task(&id, &t2, move |x| x.enabled = enabled).await }).await {
+                Ok(Saved::Yes | Saved::Unchecked) => {}
+                Ok(s) => me.not_as_sent(&task.name, &s),
+                Err(e) => {
+                    swap(&me, !enabled, &task.id);
+                    me.changed("tasks");
+                    me.toast(&e.message);
+                }
             }
+        });
+    }
+
+    /// Says that a schedule is gone or different from what was sent, and shows the list as Crafty has it.
+    fn not_as_sent(self: &Rc<Self>, name: &str, s: &Saved) {
+        match s {
+            Saved::Gone => self.toast(&f("Crafty couldn't plan \"{name}\" and deleted it. Make it anew with \"New schedule\".", &[("name", &name)])),
+            Saved::NotThere => self.toast(t("This schedule isn't in Crafty any more.")),
+            Saved::TooLong(_) => self.toast(t(TOO_LONG)),
+            _ => self.toast(t("Crafty kept this schedule differently from what was sent. Check it.")),
+        }
+        self.load_tasks();
+    }
+
+    /// Gives a schedule the command it lacks, after a question.
+    pub fn repair_task(self: &Rc<Self>, task: &ScheduledTask) {
+        let Some(what) = task.kind().filter(|_| task.lacks().is_some()) else { return };
+        let (me, task) = (self.clone(), task.clone());
+        let args: &[(&str, &dyn std::fmt::Display)] = &[("action", &what.label()), ("schedule", &task.schedule)];
+        let body = if task.enabled {
+            f("An earlier CraftyCtrl saved this schedule without the command Crafty needs, so nothing ran. Once repaired, Crafty does this from now on: {action}, {schedule}.", args)
+        } else {
+            f("An earlier CraftyCtrl saved this schedule without the command Crafty needs, so nothing ran. Once repaired, Crafty can do this: {action}, {schedule}. The schedule is off and stays off until you turn it on.", args)
+        };
+        crate::ui::widgets::confirm(self.win.widget(), &f("Repair \"{name}\"?", &[("name", &task.name)]), &body, t("Repair"), false, move || {
+            let (me, task) = (me.clone(), task.clone());
+            rt::spawn_local(async move {
+                let (api, id, t2) = (me.api.clone(), me.id.clone(), task.clone());
+                match rt::run(async move { api.change_task(&id, &t2, |x| if let Some(c) = x.lacks() { x.command = Some(c.into()) }).await }).await {
+                    Ok(Saved::Yes) => {
+                        me.toast(t("Schedule repaired"));
+                        me.load_tasks();
+                    }
+                    Ok(Saved::Unchecked) => {
+                        me.toast(t("Crafty took the change, but the schedule couldn't be read back. Check the list."));
+                        me.load_tasks();
+                    }
+                    Ok(s) => me.not_as_sent(&task.name, &s),
+                    Err(e) => me.toast(&e.message),
+                }
+            });
         });
     }
 

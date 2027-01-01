@@ -1801,7 +1801,7 @@ fn backup_card(pg: &Rc<Page>, b: &BackupConfig, schedules: Vec<ScheduledTask>, l
                 click.connect_released(move |_, _, _, _| crate::ui::editors::task_editor(&c2, Some(t1.clone()), None));
             }
             txt.add_controller(click);
-            r.append(&txt);
+            r.append(&doesnt_run(&ctx, &t0, txt));
             let sw = gtk::Switch::builder().active(t0.enabled).valign(gtk::Align::Center).build();
             let (c2, t1) = (ctx.clone(), t0.clone());
             sw.connect_state_set(move |_, on| {
@@ -2021,9 +2021,8 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
             txt.set_hexpand(true);
             txt.append(&label(&t0.name, &["heading"]));
             txt.append(&label(&t0.schedule, &["dim-label", "caption"]));
-            let what = t0.command.as_ref().map(|c| format!("{}: {c}", t0.action_label)).unwrap_or_else(|| t0.action_label.clone());
-            let wl = label(&what, &["dim-label", "caption"]);
-            if t0.command.is_some() {
+            let wl = label(&what_runs(&t0), &["dim-label", "caption"]);
+            if what_runs(&t0) != t0.action_label {
                 wl.add_css_class("mono");
             }
             wl.set_wrap(true);
@@ -2037,7 +2036,7 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
                 click.connect_released(move |_, _, _, _| crate::ui::editors::task_editor(&c2, Some(t1.clone()), None));
             }
             txt.add_controller(click);
-            r.append(&txt);
+            r.append(&doesnt_run(&ctx, &t0, txt));
             let run = gtk::Button::from_icon_name("media-playback-start-symbolic");
             run.add_css_class("flat");
             run.set_valign(gtk::Align::Center);
@@ -2066,7 +2065,8 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
             if alive.upgrade().is_none() {
                 return false;
             }
-            if what == "tasks" {
+            // With the backup profiles it shows which schedules lost theirs.
+            if what == "tasks" || what == "backups" {
                 r();
             }
             true
@@ -2087,8 +2087,37 @@ fn schedules_tab(pg: &Rc<Page>) -> gtk::Widget {
     sw.upcast()
 }
 
+/// "Console command: say hi", or just "Backup": what Crafty calls that one itself says nothing more.
+fn what_runs(task: &ScheduledTask) -> String {
+    let own = task.command.as_ref().filter(|_| task.kind().is_none_or(|k| k.runs().is_none()));
+    own.map(|c| format!("{}: {c}", task.action_label)).unwrap_or_else(|| task.action_label.clone())
+}
+
+/// The lines of a schedule; under them, when Crafty does nothing for it, why, and the button that helps.
+fn doesnt_run(ctx: &Rc<Ctx>, task: &ScheduledTask, lines: gtk::Box) -> gtk::Box {
+    let lost = task.lost_profile(ctx.backups.borrow().data.as_deref().unwrap_or_default());
+    let (why, title) = if lost {
+        (t("Doesn't run: its backup profile is gone."), t("Edit schedule"))
+    } else if task.lacks().is_some() {
+        (t("Doesn't run: Crafty got no command with it."), t("Repair"))
+    } else {
+        return lines;
+    };
+    lines.append(&label(why, &["error-text", "caption"]));
+    let (c2, t1) = (ctx.clone(), task.clone());
+    let b = button(title, None, move |_| if lost { crate::ui::editors::task_editor(&c2, Some(t1.clone()), None) } else { c2.repair_task(&t1) });
+    crate::ui::fit::button(&b);
+    b.set_halign(gtk::Align::Start);
+    // (Not in [lines]: a tap there opens the editor.)
+    let all = vbox(8);
+    all.set_hexpand(true);
+    all.append(&lines);
+    all.append(&b);
+    all
+}
+
 fn run_now_dialog(pg: &Rc<Page>, task: &ScheduledTask) {
-    let body = task.command.as_ref().map(|c| format!("{}: {c}", task.action_label)).unwrap_or_else(|| task.action_label.clone());
+    let body = what_runs(task);
     let d = adw::AlertDialog::new(Some(&f("Run {task} now?", &[("task", &task.name)])), Some(&body));
     d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.add_responses(&[("cancel", t("Cancel")), ("run", t("Run now"))]);
@@ -2101,7 +2130,9 @@ fn run_now_dialog(pg: &Rc<Page>, task: &ScheduledTask) {
             let ctx = p3.ctx.clone();
             let (api, id, t2) = (ctx.api.clone(), ctx.id.clone(), task.clone());
             let r = rt::run(async move {
-                match api.run_task(&id, &t2.id).await {
+                // Crafty runs the command of a schedule; without one it would say "ok" and do nothing.
+                let r = if t2.lacks().is_some() { Err(crate::api::CraftyError::new(404, "NO_COMMAND", "")) } else { api.run_task(&id, &t2.id).await };
+                match r {
                     // Older Crafty without a "run" call: the same action sent directly.
                     Err(e) if e.code == 404 || e.code == 405 => match t2.kind() {
                         Some(TaskAction::Command) => match &t2.command {
