@@ -983,8 +983,12 @@ pub fn pretty_size(raw: &str) -> String {
         v /= 1024.0;
         i += 1;
     }
-    let s = format!("{v:.1} {}", units[i]);
-    if crate::i18n::language() == "en" { s } else { s.replace('.', ",") }
+    decimal(&format!("{v:.1} {}", units[i]))
+}
+
+/// A number with the phone's decimal mark ("1,5" in Dutch, French and German).
+pub fn decimal(s: &str) -> String {
+    if crate::i18n::language() == "en" { s.to_string() } else { s.replace('.', ",") }
 }
 
 pub fn size_text(bytes: f64) -> String {
@@ -993,7 +997,7 @@ pub fn size_text(bytes: f64) -> String {
 
 fn pretty_freq(raw: &str) -> String {
     match raw.trim().parse::<f64>() {
-        Ok(n) if n >= 1000.0 => format!("{:.2} GHz", n / 1000.0),
+        Ok(n) if n >= 1000.0 => decimal(&format!("{:.2} GHz", n / 1000.0)),
         Ok(n) => format!("{n:.0} MHz"),
         Err(_) => raw.to_string(),
     }

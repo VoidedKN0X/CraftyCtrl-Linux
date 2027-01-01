@@ -192,7 +192,7 @@ impl Stats {
         let (cpu_c, mem_c, players_c): (Pick, Pick, Pick) = (|p| p.accent_text, |p| p.text, |p| p.muted);
         clear(&self.charts);
         let pct = |v: f64| format!("{v:.0}%");
-        let cur_cpu = stats.as_ref().and_then(|s| s.cpu).map(|c| format!("{c:.1}%")).unwrap_or_else(|| "—".into());
+        let cur_cpu = stats.as_ref().and_then(|s| s.cpu).map(|c| crate::api::models::decimal(&format!("{c:.1}%"))).unwrap_or_else(|| "—".into());
         self.charts.append(&chart_card("CPU", &cur_cpu, points.iter().map(|p| (p.time, p.cpu)).collect(), cpu_c, None, span.as_deref(), &pct));
         let cur_mem = stats
             .as_ref()
