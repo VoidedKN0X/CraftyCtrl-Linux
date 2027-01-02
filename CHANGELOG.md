@@ -4,6 +4,12 @@ What changed in each release of CraftyCtrl for Linux, newest first. Every releas
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.CraftyCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.41 (2027-01-02)
+
+**Improved:** With the phone on its side and the keyboard open, a long title takes one line instead of two, and the field you type in stays in sight in a few more cases.
+
+**Under the hood:** the libraries for the connection to the keyring are up to date. When a server sends CraftyCtrl on to another address, that address is no longer told where it came from.
+
 ## v1.0.40 (2027-01-01)
 
 **Fixed:** **Schedules for a backup, restart, start or stop that you made or changed in CraftyCtrl never ran.** Crafty showed them, but the app had left out the command Crafty needs. New ones now run.
