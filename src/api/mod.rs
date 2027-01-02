@@ -189,7 +189,7 @@ fn http_for(base: &str, download: bool, changes: bool) -> reqwest::Client {
     if let Some(c) = cache.lock().unwrap().get(&key) {
         return c.clone();
     }
-    let mut b = reqwest::Client::builder()
+    let mut b = reqwest::Client::builder().referer(false)
         .user_agent(concat!("CraftyCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)"))
         .redirect(redirect_policy(changes))
         .connect_timeout(Duration::from_secs(10));
@@ -206,7 +206,7 @@ fn http_for(base: &str, download: bool, changes: bool) -> reqwest::Client {
 pub fn third_party() -> reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| {
-        reqwest::Client::builder()
+        reqwest::Client::builder().referer(false)
             .user_agent(concat!("CraftyCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)"))
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())

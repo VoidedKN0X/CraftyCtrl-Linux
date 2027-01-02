@@ -617,7 +617,7 @@ fn sync_push() {
     let (tx, rx) = async_channel::unbounded::<Result<Option<String>, String>>();
     let url = format!("{addr}/json");
     let handle = rt::rt().spawn(async move {
-        let http = reqwest::Client::builder().connect_timeout(Duration::from_secs(15)).user_agent(concat!("CraftyCtrl/", env!("CARGO_PKG_VERSION"))).use_preconfigured_tls(crate::api::tls::config(None)).build();
+        let http = reqwest::Client::builder().referer(false).connect_timeout(Duration::from_secs(15)).user_agent(concat!("CraftyCtrl/", env!("CARGO_PKG_VERSION"))).use_preconfigured_tls(crate::api::tls::config(None)).build();
         let Ok(http) = http else { return };
         let mut wait = 5u64;
         loop {
